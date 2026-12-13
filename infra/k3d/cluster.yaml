@@ -1,0 +1,30 @@
+# k3d (k3s in Docker) lab cluster. Create:  k3d cluster create --config infra/k3d/cluster.yaml
+apiVersion: k3d.io/v1alpha5
+kind: Simple
+metadata:
+  name: devsecops
+servers: 1
+agents: 0
+image: rancher/k3s:v1.37.3-k3s1
+kubeAPI:
+  hostIP: "127.0.0.1"   # API reachable from the VM only
+  hostPort: "6445"
+ports:
+  - port: 30080:30080   # staging
+    nodeFilters: [server:0]
+  - port: 30081:30081   # production
+    nodeFilters: [server:0]
+options:
+  k3s:
+    extraArgs:
+      - arg: --disable=traefik          # NodePort is enough for the lab; saves RAM
+        nodeFilters: [server:*]
+      - arg: --disable=metrics-server
+        nodeFilters: [server:*]
+      - arg: --secrets-encryption       # encrypt Secrets at rest in the datastore
+        nodeFilters: [server:*]
+      - arg: --kube-apiserver-arg=service-account-extend-token-expiration=false   # CIS 1.2.30
+        nodeFilters: [server:*]
+  kubeconfig:
+    updateDefaultKubeconfig: true
+    switchCurrentContext: true
