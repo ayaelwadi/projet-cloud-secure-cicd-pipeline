@@ -87,7 +87,7 @@ def main() -> None:
 
     total = len(runs)
     ok = sum(r["conclusion"] == "success" for r in runs)
-    print(f"# Métriques DevSecOps — {args.repo}\n")
+    print(f"# Métriques DevSecOps : {args.repo}\n")
     print(f"Runs analysés : **{total}** (succès : {ok}, échecs/blocages : {total - ok}, "
           f"taux de succès : {100 * ok / total:.0f} %)\n" if total else "Aucun run.\n")
     print("| Pipeline | Runs | Durée médiane | Durée max |\n|---|---|---|---|")
@@ -100,7 +100,7 @@ def main() -> None:
     for name, n in blocked_by.most_common():
         print(f"| {name} | {n} |")
     if fixes:
-        print(f"\n**MTTR** (blocage → run vert sur la même branche) : médiane {minutes(statistics.median(fixes))}, "
+        print(f"\n**MTTR** (du blocage au run vert sur la même branche) : médiane {minutes(statistics.median(fixes))}, "
               f"sur {len(fixes)} correction(s).")
 
 

@@ -1,17 +1,18 @@
-# Politique de sécurité
+## Politique de sécurité
+
+> Comment signaler une vulnérabilité de `secure-cicd-pipeline`, et comment vérifier qu'une image publiée vient bien de ce dépôt.
 
 ## Signaler une vulnérabilité
 
-Merci de **ne pas ouvrir de ticket public**. Utilisez le signalement privé de GitHub :
-onglet *Security* → *Report a vulnerability*. Accusé de réception sous 72 heures.
+Merci de ne pas ouvrir de ticket public. Utilisez le signalement privé de GitHub, dans l'onglet *Security*, rubrique *Report a vulnerability*. Nous accusons réception sous 72 heures.
 
 ## Versions maintenues
 
-Seule la dernière image construite depuis `main` (`ghcr.io/zak-li/secure-cicd-pipeline`) est maintenue.
+Seule la dernière image construite depuis `main`, publiée sous `ghcr.io/zak-li/secure-cicd-pipeline`, est maintenue.
 
 ## Vérifier une image
 
-Les images sont signées sans clé (Sigstore) par le pipeline et portent une attestation SBOM CycloneDX :
+Le pipeline signe chaque image sans clé avec Sigstore et lui attache une attestation SBOM CycloneDX. Ces deux commandes vérifient que l'image a été produite par le workflow de `main` :
 
 ```bash
 cosign verify ghcr.io/zak-li/secure-cicd-pipeline@sha256:<digest> \
@@ -23,5 +24,4 @@ cosign verify-attestation --type cyclonedx ghcr.io/zak-li/secure-cicd-pipeline@s
   --certificate-identity https://github.com/zak-li/secure-cicd-pipeline/.github/workflows/devsecops.yml@refs/heads/main
 ```
 
-Les règles de sécurité du pipeline (seuils bloquants, exceptions, faux positifs) sont décrites dans
-[docs/04-politique-securite.md](docs/04-politique-securite.md).
+Les règles de sécurité du pipeline, avec ses seuils bloquants, ses exceptions et le traitement des faux positifs, sont décrites dans [`docs/04-politique-securite.md`](docs/04-politique-securite.md).

@@ -1,6 +1,6 @@
-# Sujet : mise en place d'une chaîne CI/CD sécurisée (DevSecOps)
+## Sujet : mise en place d'une chaîne CI/CD sécurisée (DevSecOps)
 
-*PFA – CIR – Année universitaire 2026-2027*
+> PFA, filière CIR, année universitaire 2026-2027.
 
 Ce document reprend le sujet tel qu'il a été remis. La correspondance entre chaque exigence et sa réalisation se
 trouve dans le [cahier des charges](01-cahier-des-charges.md).
@@ -31,19 +31,10 @@ développement ?*
 
 ## 3. Architecture cible de la chaîne
 
-```mermaid
-flowchart LR
-  A[Code / Commit] --> B[Pre-commit : secrets, lint]
-  B --> C[Build]
-  C --> D[SAST + SCA + Secrets]
-  D --> E[Build image + scan + signature]
-  E --> F[Deploiement staging via IaC]
-  F --> G[DAST + tests]
-  G --> H{Quality gate}
-  H -- OK --> I[Production]
-  H -- KO --> J[Blocage + notification]
-  I --> K[Supervision + retour d experience]
-```
+La chaîne visée enchaîne les étapes suivantes : code et commit, pre-commit (secrets, lint), build, puis SAST,
+SCA et recherche de secrets, construction de l'image avec scan et signature, déploiement en staging par IaC,
+DAST et tests, et enfin une *quality gate*. Si elle est validée, la livraison part en production, suivie d'une
+supervision et d'un retour d'expérience. Sinon, la livraison est bloquée et une notification est envoyée.
 
 **Composants :**
 
@@ -76,7 +67,7 @@ flowchart LR
 
 ## 6. Roadmap détaillée
 
-### Phase 0 – Cadrage et culture DevSecOps
+### Phase 0 : Cadrage et culture DevSecOps
 
 **Quoi faire :** définir le périmètre, choisir l'outil de CI/CD, créer le dépôt, planifier le projet.
 
@@ -89,9 +80,9 @@ flowchart LR
 
 **Outils :** GitLab / GitHub, Trello / Notion, draw.io.
 
-**Résultat :** cahier des charges + état de l'art (5-10 pages).
+**Résultat :** cahier des charges + état de l'art (5 à 10 pages).
 
-### Phase 1 – Application et pipeline CI de base
+### Phase 1 : Application et pipeline CI de base
 
 **Quoi faire :** choisir ou développer une application volontairement vulnérable ou simple, la conteneuriser et
 construire un pipeline CI classique (build, tests unitaires, lint).
@@ -107,7 +98,7 @@ Docker, runners auto-hébergés.
 
 **Résultat :** pipeline qui compile, teste et produit une image.
 
-### Phase 2 – Sécurité du code source
+### Phase 2 : Sécurité du code source
 
 **Quoi faire :** ajouter les contrôles statiques et les contrôles sur les dépendances.
 
@@ -126,7 +117,7 @@ Docker, runners auto-hébergés.
 
 **Résultat :** rapports de sécurité générés à chaque commit, premiers seuils bloquants.
 
-### Phase 3 – Sécurité des conteneurs et de l'infrastructure
+### Phase 3 : Sécurité des conteneurs et de l'infrastructure
 
 **Quoi faire :** scanner l'image, signer les artefacts, produire un SBOM et analyser le code d'infrastructure.
 
@@ -142,7 +133,7 @@ tfsec, KICS (IaC), Docker Bench, kube-bench, Harbor (registre avec scan intégr�
 
 **Résultat :** seules les images signées et conformes sont déployables.
 
-### Phase 4 – Déploiement continu sécurisé et DAST
+### Phase 4 : Déploiement continu sécurisé et DAST
 
 **Quoi faire :** déployer automatiquement en préproduction et attaquer l'application en cours d'exécution.
 
@@ -158,7 +149,7 @@ Kubernetes (k3s / minikube).
 
 **Résultat :** déploiement automatique en staging, rapport DAST intégré au pipeline.
 
-### Phase 5 – Sécurisation de la chaîne elle-même
+### Phase 5 : Sécurisation de la chaîne elle-même
 
 **Quoi faire :** durcir le dépôt, les runners et la gestion des secrets.
 
@@ -175,7 +166,7 @@ Kubernetes (k3s / minikube).
 
 **Résultat :** liste de contrôles CI/CD appliqués + preuves (captures, configuration).
 
-### Phase 6 – Centralisation, métriques et finalisation
+### Phase 6 : Centralisation, métriques et finalisation
 
 **Quoi faire :** agréger les résultats, mesurer, comparer, rédiger et préparer la soutenance.
 
@@ -187,7 +178,7 @@ Kubernetes (k3s / minikube).
 
 **Outils :** DefectDojo, SonarQube, Grafana, Prometheus, notifications Slack / Telegram / e-mail.
 
-**Résultat :** tableau de bord, rapport final, démonstration (commit vulnérable → pipeline bloqué → correction →
+**Résultat :** tableau de bord, rapport final, démonstration (commit vulnérable, pipeline bloqué, correction, puis
 déploiement réussi).
 
 ## 7. Pile technologique recommandée (résumé)

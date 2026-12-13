@@ -1,88 +1,73 @@
-# Chaîne CI/CD sécurisée (DevSecOps)
+## Secure CI/CD Pipeline
 
-[![devsecops](https://github.com/zak-li/secure-cicd-pipeline/actions/workflows/devsecops.yml/badge.svg?branch=main)](https://github.com/zak-li/secure-cicd-pipeline/actions/workflows/devsecops.yml)
-[![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/zak-li/secure-cicd-pipeline/badge)](https://scorecard.dev/viewer/?uri=github.com/zak-li/secure-cicd-pipeline)
+> `secure-cicd-pipeline` : une chaîne CI/CD sécurisée de bout en bout, qui détecte les vulnérabilités à chaque commit, bloque les livraisons non conformes et se protège elle-même, sans ralentir les développeurs.
 
-PFA 5ᵉ année – CIR – *Mise en place d'une chaîne CI/CD sécurisée (DevSecOps)*. L'énoncé complet est dans
-[docs/00-sujet.md](docs/00-sujet.md).
+Le projet répond au sujet 2 du PFA, *Mise en place d'une chaîne CI/CD sécurisée (DevSecOps)*, dont l'énoncé complet se trouve dans [`docs/00-sujet.md`](docs/00-sujet.md). Il livre une application de démonstration, [`SecureNotes`](app/securenotes/routes.py), composée d'une interface web, d'une API REST et d'une base PostgreSQL, au moyen d'une chaîne [`GitHub Actions`](.github/workflows/devsecops.yml) qui enchaîne contrôles statiques, analyse de l'image, déploiement en staging, test dynamique et promotion GitOps vers la production.
 
-Le projet livre une application de démonstration, **SecureNotes** (interface web, API REST et PostgreSQL),
-au moyen d'une chaîne CI/CD qui **détecte automatiquement les vulnérabilités, bloque les livraisons non
-conformes et se protège elle-même**.
+## Sommaire
 
-```mermaid
-flowchart LR
-  A[Commit] --> B[Pre-commit<br/>gitleaks, ruff, hadolint]
-  B --> C[CI : secrets · lint/tests · SAST · SCA · IaC]
-  C --> D[Image : build · scan · licences<br/>SBOM · signature Cosign]
-  D --> E[Staging k3d<br/>Helm --atomic]
-  E --> F[DAST OWASP ZAP]
-  F --> G{Quality gate}
-  G -- KO --> H[Blocage + notification]
-  G -- OK --> I[Approbation manuelle]
-  I --> J[Promotion GitOps<br/>branche env/production]
-  J --> K[Argo CD → production<br/>Kyverno : images signées seulement]
-```
+- [Fonctionnement](#fonctionnement)
+- [Contrôles de sécurité](#contrôles-de-sécurité)
+- [Démarrage rapide](#démarrage-rapide)
+- [API de l'application](#api-de-lapplication)
+- [Organisation du dépôt](#organisation-du-dépôt)
+- [Documentation](#documentation)
+- [Licence](#licence)
+
+## Fonctionnement
+
+Chaque commit passe d'abord par des garde-fous locaux déclarés dans [`.pre-commit-config.yaml`](.pre-commit-config.yaml) : Gitleaks, Ruff et Hadolint arrêtent un secret ou une erreur évidente avant même le premier push. Une pull request déclenche ensuite, en parallèle sur des runners hébergés et éphémères, la recherche de secrets sur tout l'historique, le lint et les tests, l'analyse statique du code, l'analyse des dépendances, le contrôle de l'infrastructure et la construction de l'image. La PR ne peut être fusionnée que si les sept contrôles requis sont verts et si ses commits sont signés.
+
+Une fois le code fusionné sur `main`, l'image est publiée sur GHCR par digest, accompagnée d'un SBOM CycloneDX attesté, d'une provenance SLSA et d'une signature Cosign sans clé liée à l'identité du workflow. Le runner auto-hébergé de la VM de laboratoire vérifie cette signature, déploie l'image en staging avec [`Helm --atomic`](deploy/helm/securenotes), puis lance OWASP ZAP contre l'application en cours d'exécution.
+
+Le job `Quality gate` rassemble alors tous les résultats. Si un seul contrôle échoue, la livraison s'arrête et le résumé du run indique lequel. Sinon, la production attend l'approbation d'un relecteur dans l'environnement GitHub `production`. Après approbation, la CI n'agit jamais directement sur la production : elle ajoute un commit sur la branche `env/production`, et [`Argo CD`](deploy/argocd) tire ce commit puis réconcilie le cluster. À l'admission, [`Kyverno`](deploy/policies) refuse toute image qui n'a pas été signée par le workflow de `main` ou qui n'a pas d'attestation SBOM.
 
 ## Contrôles de sécurité
 
-| Étape | Outils |
-|---|---|
-| Secrets | Gitleaks (pre-commit, puis historique complet en CI) |
-| SAST | Semgrep (règles publiques + règles projet), Ruff (règles Bandit `S`) |
-| SCA / licences | Trivy, Dependabot (délai de 7 jours avant une nouvelle version) |
-| Conteneur | Hadolint, Trivy (vulnérabilités et configuration), Syft (SBOM CycloneDX), Cosign sans clé (Sigstore), provenance SLSA |
-| IaC | Terraform, Helm, Checkov |
-| Déploiement | k3d (k3s), Helm, Argo CD (GitOps), Kyverno + Pod Security Standards |
-| DAST | OWASP ZAP (baseline + scan d'API OpenAPI) |
-| Benchmarks CIS | kube-bench (k3s), Docker Bench |
-| Centralisation | DefectDojo, métriques du pipeline (`scripts/metrics.py`) |
-| Chaîne elle-même | Actions épinglées par SHA, permissions minimales, OIDC, CODEOWNERS, rulesets, environnements protégés, OpenSSF Scorecard |
+Les seuils bloquants, les exceptions et le traitement des faux positifs sont décrits dans la [politique de sécurité](docs/04-politique-securite.md). Les politiques des outils sont versionnées dans [`security/`](security).
 
-## Organisation du dépôt
+| Étape | Outils | Bloque si |
+|---|---|---|
+| Secrets | `Gitleaks` en pre-commit puis sur tout l'historique en CI, push protection GitHub | un secret est détecté |
+| Qualité et tests | `Ruff` avec les règles Bandit `S`, `pytest` sur SQLite et PostgreSQL 17 | un test échoue ou la couverture passe sous 85 % |
+| SAST | `Semgrep`, règles publiques et [règles du projet](security/semgrep/securenotes.yml) | un constat de sévérité `ERROR` |
+| SCA et licences | `Trivy`, `Dependabot` avec un délai de 7 jours | une CVE `CRITICAL` ou `HIGH` corrigeable, une [licence interdite](security/trivy-license.yaml) |
+| Image | `Trivy`, `Syft`, `Cosign` sans clé, provenance SLSA | une CVE `CRITICAL` ou `HIGH` corrigeable dans l'image |
+| Infrastructure | `Checkov`, `Hadolint`, `Trivy config` | une mauvaise configuration non justifiée |
+| DAST | `OWASP ZAP` baseline et scan d'API piloté par [OpenAPI](security/zap/openapi.yaml) | une règle classée `FAIL` dans [`rules.tsv`](security/zap/rules.tsv) |
+| Admission | `Kyverno`, Pod Security Standards `restricted` | une image non signée, sans digest ou d'un registre non approuvé |
+| Benchmarks CIS | `kube-bench` profil k3s, `Docker Bench` | contrôles relancés et documentés dans [`docs/evidence`](docs/evidence) |
+| Centralisation | `DefectDojo`, onglet Security de GitHub, [`scripts/metrics.py`](scripts/metrics.py) | sans objet |
 
-```
-.
-├── app/                     Application SecureNotes (Flask) : code, tests, dépendances épinglées avec hash
-├── Dockerfile               Image multi-stage, Alpine épinglée par digest, non-root, sans pip ni apk à l'exécution
-├── .github/
-│   ├── workflows/           Pipeline DevSecOps (devsecops.yml) et OpenSSF Scorecard
-│   ├── dependabot.yml       Mises à jour des dépendances, actions et images
-│   └── CODEOWNERS           Revue obligatoire des fichiers sensibles
-├── security/                Politiques des outils de sécurité (policy as code)
-│   ├── checkov.yaml         Périmètre Checkov (Terraform, manifestes rendus, Dockerfile)
-│   ├── trivy-ignore.yaml    Exceptions Trivy (justifiées et datées)
-│   ├── trivy-license.yaml   Licences interdites
-│   ├── semgrep/             Règles SAST propres au projet
-│   └── zap/                 Règles DAST et spécification OpenAPI de l'API
-├── deploy/
-│   ├── helm/securenotes/    Chart de l'application (PSS restricted, FS en lecture seule, NetworkPolicies)
-│   ├── policies/            Politiques d'admission Kyverno (signature, registre, digest, durcissement)
-│   ├── argocd/              Projet et Application Argo CD de production
-│   └── envs/                État désiré de la production (réécrit sur la branche env/production)
-├── infra/
-│   ├── terraform/           Namespaces, quotas, default-deny, Kyverno, Argo CD, RBAC du runner
-│   ├── k3d/                 Cluster de laboratoire
-│   ├── runner/              Installation du runner auto-hébergé (moindre privilège)
-│   └── host/                Durcissement CIS de l'hôte Docker
-├── tools/defectdojo/        Tableau de bord de vulnérabilités (à la demande)
-├── scripts/                 Démonstration, import DefectDojo, métriques
-└── docs/                    Sujet, cahier des charges, état de l'art, architecture, politique, rapports, preuves
-```
+La chaîne elle-même est protégée : actions épinglées par SHA et limitées à une liste blanche, permissions minimales par job, OIDC à la place de toute clé statique, `CODEOWNERS` sur les fichiers sensibles, rulesets sur `main` et `env/production`, commits signés obligatoires et environnement de production protégé. La correspondance complète avec l'OWASP Top 10 CI/CD se trouve dans [`docs/05-controles-cicd.md`](docs/05-controles-cicd.md).
 
 ## Démarrage rapide
 
-Pour un développeur :
+### 1. Poste du développeur
+
+Installez les garde-fous locaux puis l'application, avec des dépendances vérifiées par hash :
 
 ```bash
-pip install pre-commit && pre-commit install      # garde-fous locaux (secrets, lint)
-cd app && python -m venv .venv && . .venv/bin/activate
-pip install --require-hashes -r requirements.txt -r requirements-dev.txt
-pytest                                             # tests + couverture >= 85 %
+git clone https://github.com/zak-li/secure-cicd-pipeline.git
+cd secure-cicd-pipeline
+pip install pre-commit && pre-commit install
+cd app
+python3.12 -m venv .venv && . .venv/bin/activate
+pip install --require-hashes --no-deps -r requirements.txt -r requirements-dev.txt
+pytest
 ```
 
-Pour reconstruire l'environnement de laboratoire (VM Linux avec Docker), voir le
-[dossier d'architecture](docs/03-architecture.md) et le [guide du développeur](docs/06-guide-developpeur.md) :
+Lancez l'application en local, sur une base SQLite en mémoire :
+
+```bash
+flask --app securenotes.wsgi run
+```
+
+La signature des commits, obligatoire sur `main`, est expliquée dans le [guide du développeur](docs/06-guide-developpeur.md).
+
+### 2. Environnement de laboratoire
+
+Sur une VM Linux équipée de Docker, le cluster et sa base se recréent entièrement par le code, à partir de [`infra/k3d/cluster.yaml`](infra/k3d/cluster.yaml) et de [`infra/terraform`](infra/terraform) :
 
 ```bash
 k3d cluster create --config infra/k3d/cluster.yaml
@@ -90,20 +75,63 @@ terraform -chdir=infra/terraform init -backend-config="path=$HOME/.tfstate/devse
 terraform -chdir=infra/terraform apply
 ```
 
+Le runner auto-hébergé s'installe ensuite avec [`infra/runner/setup-runner.sh`](infra/runner/setup-runner.sh), sous un utilisateur dédié sans sudo. Le [dossier d'architecture](docs/03-architecture.md) détaille chaque composant.
+
+## API de l'application
+
+Les routes sont définies dans [`app/securenotes/routes.py`](app/securenotes/routes.py). Toutes les entrées sont validées en type et en longueur, les requêtes SQL sont paramétrées et les erreurs sont renvoyées en JSON générique.
+
+| Méthode | Route | Description |
+|---|---|---|
+| GET | `/` | Interface web |
+| GET | `/healthz` | Sonde de vie |
+| GET | `/readyz` | Sonde de disponibilité, vérifie la base |
+| GET | `/api/notes?q=` | Liste des notes, avec recherche facultative |
+| POST | `/api/notes` | Crée une note (`title` jusqu'à 120 caractères, `body` jusqu'à 4000) |
+| GET | `/api/notes/{id}` | Lit une note |
+| DELETE | `/api/notes/{id}` | Supprime une note, exige l'en-tête `X-API-Key` |
+
+Les deux environnements de la VM exposent l'application sur le port `30080` pour le staging et `30081` pour la production.
+
+## Organisation du dépôt
+
+```
+.
+├── app/                     Application SecureNotes (Flask), tests et dépendances épinglées avec hash
+├── Dockerfile               Image multi-stage, Alpine épinglée par digest, non-root, sans pip ni apk
+├── .github/                 Pipeline DevSecOps, OpenSSF Scorecard, Dependabot et CODEOWNERS
+├── security/                Politiques des outils : Checkov, Trivy, Semgrep, ZAP
+├── deploy/
+│   ├── helm/securenotes/    Chart de l'application, durci (PSS restricted, NetworkPolicies)
+│   ├── policies/            Politiques d'admission Kyverno
+│   ├── argocd/              Projet et Application Argo CD de la production
+│   └── envs/                État désiré de la production, promu sur env/production
+├── infra/
+│   ├── terraform/           Namespaces, quotas, default-deny, Kyverno, Argo CD, RBAC du runner
+│   ├── k3d/                 Cluster de laboratoire
+│   ├── runner/              Installation du runner auto-hébergé
+│   └── host/                Durcissement CIS de l'hôte Docker
+├── tools/defectdojo/        Tableau de bord des vulnérabilités, démarré à la demande
+├── scripts/                 Démonstration, import DefectDojo, métriques du pipeline
+└── docs/                    Sujet, conception, politique, rapports et preuves
+```
+
 ## Documentation
 
 | Document | Contenu |
 |---|---|
 | [Sujet](docs/00-sujet.md) | Énoncé du projet |
-| [Cahier des charges](docs/01-cahier-des-charges.md) | Périmètre, exigences, correspondance avec le sujet |
-| [État de l'art](docs/02-etat-de-l-art.md) | DevSecOps, référentiels, attaques de la chaîne d'approvisionnement, comparatif d'outils |
-| [Architecture](docs/03-architecture.md) | Schémas, flux, choix techniques |
-| [Politique de sécurité](docs/04-politique-securite.md) | Seuils bloquants, exceptions, faux positifs, délais de correction |
-| [Contrôles de la chaîne](docs/05-controles-cicd.md) | OWASP Top 10 CI/CD : contrôles appliqués et preuves |
-| [Guide du développeur](docs/06-guide-developpeur.md) | Travailler avec la chaîne, corriger un blocage |
-| [Rapport de tests](docs/07-rapport-tests.md) | Avant / après, métriques, benchmarks CIS |
-| [Démonstration](docs/08-demonstration.md) | Scénario de soutenance |
+| [Cahier des charges](docs/01-cahier-des-charges.md) | Objectifs, périmètre, exigences et livrables |
+| [État de l'art](docs/02-etat-de-l-art.md) | DevSecOps, référentiels, attaques de la chaîne d'approvisionnement, choix des outils |
+| [Architecture](docs/03-architecture.md) | Composants, flux de livraison et choix techniques |
+| [Politique de sécurité](docs/04-politique-securite.md) | Seuils bloquants, exceptions, faux positifs et délais de correction |
+| [Contrôles de la chaîne](docs/05-controles-cicd.md) | OWASP Top 10 CI/CD, contrôles appliqués et preuves |
+| [Guide du développeur](docs/06-guide-developpeur.md) | Travailler avec la chaîne et corriger un blocage |
+| [Rapport de tests](docs/07-rapport-tests.md) | Comparaison avant et après, métriques, benchmarks CIS |
+| [Démonstration](docs/08-demonstration.md) | Scénario de la soutenance |
+
+Les vulnérabilités se signalent en privé, comme l'explique [`SECURITY.md`](SECURITY.md).
 
 ## Licence
 
-[MIT](LICENSE)
+Ce projet est distribué sous licence [MIT](LICENSE).

@@ -1,82 +1,77 @@
-# 8. Scénario de démonstration (soutenance)
+# 8. Scénario de démonstration
 
-Objectif (sujet §6, phase 6) : **commit vulnérable → pipeline bloqué → correction → déploiement réussi**,
-puis preuve que la chaîne se protège elle-même. Durée : environ 15 minutes.
+Ce scénario montre, en une quinzaine de minutes, le parcours demandé par la phase 6 du sujet : un commit vulnérable, un pipeline bloqué, une correction, puis un déploiement réussi. Il se termine par la preuve que la chaîne se protège elle-même.
 
-## 8.0 Préparation (avant la séance)
+## 8.1 Préparation
+
+Avant la séance, vérifiez sur la VM que le cluster, le runner et la production répondent :
 
 ```bash
-# VM : cluster et runner démarrés
 k3d cluster start devsecops && kubectl get pods -A | grep -vE 'Running|Completed'
 systemctl status actions.runner.zak-li-secure-cicd-pipeline.vm-k3d --no-pager | head -3
-curl -s http://10.10.100.135:30081/readyz        # production répond
+curl -s http://10.10.100.135:30081/readyz
 ```
 
-Onglets ouverts : dépôt GitHub (*Actions*, *Security*, *Pull requests*), application staging et production,
-Argo CD (`kubectl -n argocd port-forward svc/argocd-server 8443:80`).
+Gardez ouverts les onglets Actions, Security et Pull requests du dépôt, l'application en staging et en production, et Argo CD, accessible avec `kubectl -n argocd port-forward svc/argocd-server 8443:80`.
 
-## 8.1 Commit vulnérable → pipeline bloqué
+## 8.2 Un commit vulnérable bloque le pipeline
 
 ```bash
-./scripts/demo-vulnerable.sh          # crée la branche demo/vulnerable-<date> et ouvre une PR
+./scripts/demo-vulnerable.sh
 ```
 
-Le script introduit volontairement quatre défauts classiques :
+Le script crée une branche `demo/vulnerable-<date>`, y introduit volontairement quatre défauts classiques et ouvre une PR.
 
 | Défaut introduit | Contrôle qui le bloque |
 |---|---|
-| Recherche SQL construite par f-string dans `text()` (injection SQL) | Semgrep (règle projet `sqlalchemy-text-with-formatting`) + Ruff `S608` |
-| Jeton d'API en dur dans le code | Gitleaks (`generic-api-key`) + Semgrep `hardcoded-credential-assignment` |
-| Dépendance vulnérable `requests==2.19.1` (CVE HIGH avec correctif) | Trivy SCA |
-| Conteneur exécuté en root (`USER` supprimé du Dockerfile) | Semgrep `dockerfile...missing-user` + Trivy config `DS-0002` (job IaC) ; à l'exécution, PSS *restricted* + `runAsNonRoot` |
+| Recherche SQL construite par f-string dans `text()`, soit une injection SQL | Semgrep, avec la règle du projet `sqlalchemy-text-with-formatting`, et Ruff `S608` |
+| Jeton d'API écrit en dur dans le code | Gitleaks `generic-api-key` et Semgrep `hardcoded-credential-assignment` |
+| Dépendance vulnérable `requests==2.19.1`, une CVE `HIGH` qui a un correctif | Trivy en SCA |
+| Conteneur exécuté en root, après suppression du `USER` dans le Dockerfile | Semgrep `missing-user` et Trivy config `DS-0002` dans le job IaC, puis à l'exécution le profil `restricted` et `runAsNonRoot` |
 
-À montrer : la PR rouge, les annotations sur les lignes fautives, l'onglet *Security*, le résumé
-*Quality gate* (« Delivery blocked by: … »), et le bouton *Merge* bloqué par le ruleset.
-Résultat mesuré ([PR #1](https://github.com/zak-li/secure-cicd-pipeline/pull/1)) : **5 contrôles rouges** (Secrets, SAST, SCA, Lint & tests, IaC & Dockerfile) — voir [rapport de tests](07-rapport-tests.md).
+Montrez la PR rouge, les annotations posées sur les lignes fautives, l'onglet Security, le résumé de la quality gate avec son message « Delivery blocked by », et le bouton de fusion bloqué par le ruleset. Lors de la mesure réelle sur la [PR #1](https://github.com/zak-li/secure-cicd-pipeline/pull/1), cinq contrôles sont passés au rouge : Secrets, SAST, SCA, Lint et tests, IaC et Dockerfile. Le détail se trouve dans le [rapport de tests](07-rapport-tests.md).
 
-## 8.2 Correction → livraison
+## 8.3 La correction est livrée
 
 ```bash
-git switch demo/vulnerable-... && git revert --no-edit HEAD && git push
+git switch demo/vulnerable-<date> && git revert --no-edit HEAD && git push
 ```
 
-La PR repasse au vert. Fusion → run `main` : image construite, **signée**, SBOM attesté → staging → ZAP →
-quality gate → **approbation** (environnement `production`, bouton *Review deployments*) → commit de promotion
-sur `env/production` → Argo CD synchronise → production. Montrer dans Argo CD la révision promue et dans
-GitHub l'historique des *Deployments*.
+La PR repasse au vert. Après la fusion, le run de `main` construit l'image, la signe et atteste son SBOM, la déploie en staging puis la fait attaquer par ZAP. La quality gate passe, et la production attend l'approbation dans l'environnement `production`, avec le bouton *Review deployments*. Une fois approuvée, la CI pousse le commit de promotion sur `env/production`, et Argo CD synchronise la production. Montrez dans Argo CD la révision promue, et dans GitHub l'historique des déploiements.
 
-## 8.3 La chaîne se protège elle-même
+## 8.4 La chaîne se protège elle-même
+
+Chaque commande ci-dessous montre une protection différente.
 
 ```bash
-# a) Une image non signée est refusée par Kyverno, même par un administrateur
+# Une image non signée est refusée par Kyverno, même pour un administrateur
 kubectl -n production run pirate --image=docker.io/library/nginx:latest
-#   -> denied: untrusted registry / digest required / image not signed
 
-# b) Une image d'un autre registre, même par digest : refusée
+# Une image venue d'un autre registre est refusée, même désignée par digest
 kubectl -n staging run x --image=ghcr.io/someone/else@sha256:0000000000000000000000000000000000000000000000000000000000000000
 
-# c) Dérive manuelle en production : Argo CD la corrige (self-heal)
+# Une dérive manuelle en production est corrigée par Argo CD, qui remet 2 réplicas
 kubectl -n production scale deploy securenotes-app --replicas=0
-kubectl -n production get deploy securenotes-app -w     # revient à 2 réplicas
+kubectl -n production get deploy securenotes-app -w
 
-# d) Le runner CI n'a aucun droit en production
-sudo -u gh-runner kubectl auth can-i create deploy -n production    # no
+# Le runner de CI n'a aucun droit en production, la réponse est no
+sudo -u gh-runner kubectl auth can-i create deploy -n production
 
-# e) Pousser directement sur main est impossible
-git push origin HEAD:main     # refusé : ruleset main-protection
+# Pousser directement sur main est refusé par le ruleset main-protection
+git push origin HEAD:main
 
-# f) Vérifier l'origine d'une image publiée
+# L'origine d'une image publiée se vérifie avec Cosign
 cosign verify ghcr.io/zak-li/secure-cicd-pipeline@<digest> \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com \
   --certificate-identity https://github.com/zak-li/secure-cicd-pipeline/.github/workflows/devsecops.yml@refs/heads/main
 ```
 
-## 8.4 Mesures et centralisation
+Les deux premières commandes échouent avec un message de Kyverno qui nomme la règle en cause : registre non approuvé, digest manquant ou image non signée.
 
-- `python scripts/metrics.py` : durées, taux de blocage, MTTR.
-- DefectDojo : import du run bloqué puis du run corrigé → les constats passent à l'état *Mitigated*.
-- OpenSSF Scorecard : badge du README.
+## 8.5 Mesures et centralisation
 
-## 8.5 Plan B
+Terminez par les chiffres. `python scripts/metrics.py` affiche les durées, le taux de blocage et le MTTR. Dans DefectDojo, l'import du run bloqué puis du run corrigé fait passer les constats à l'état *Mitigated*. Le workflow [`scorecard.yml`](../.github/workflows/scorecard.yml) publie enfin l'évaluation OpenSSF Scorecard du dépôt.
 
-Si le réseau ou la VM font défaut : vidéo de secours de la démonstration et captures dans `docs/preuves/`.
+## 8.6 Plan de secours
+
+Si le réseau ou la VM font défaut, montrez la vidéo de secours de la démonstration, les runs déjà enregistrés dans l'onglet Actions et les preuves rangées dans [`evidence/`](evidence).

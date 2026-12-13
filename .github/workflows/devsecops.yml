@@ -417,11 +417,11 @@ jobs:
             if [ -n "$TELEGRAM_TOKEN" ]; then
               curl -fsS -o /dev/null "https://api.telegram.org/bot${TELEGRAM_TOKEN}/sendMessage" \
                 --data-urlencode chat_id="$TELEGRAM_CHAT_ID" \
-                --data-urlencode text="❌ ${GITHUB_REPOSITORY}@${GITHUB_SHA::7} bloqué par : $failed — $RUN_URL" || true
+                --data-urlencode text="${GITHUB_REPOSITORY}@${GITHUB_SHA::7} bloqué par : $failed. Détails : $RUN_URL" || true
             fi
             exit 1
           fi
-          echo "All controls passed ✅" >> "$GITHUB_STEP_SUMMARY"
+          echo "All controls passed." >> "$GITHUB_STEP_SUMMARY"
 
   # ------------------------------------- 10. production: GitOps promotion
   # Pull-based: the pipeline never touches the production cluster. After the quality gate and a

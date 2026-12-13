@@ -1,59 +1,60 @@
-# 5. Sécurisation de la chaîne : contrôles appliqués et preuves
+# 5. Sécurisation de la chaîne : contrôles et preuves
 
-Correspondance entre l'**OWASP Top 10 CI/CD Security Risks** et les contrôles du projet. Chaque contrôle
-renvoie à sa preuve : fichier du dépôt, réglage GitHub (vérifiable avec `gh api`), ou commande.
+Ce document fait correspondre chaque risque de l'OWASP Top 10 CI/CD aux contrôles du projet. Chaque contrôle renvoie à sa preuve, qui peut être un fichier du dépôt, un réglage GitHub que l'on vérifie avec `gh api`, ou une commande.
 
-## 5.1 Correspondance OWASP Top 10 CI/CD
+## 5.1 Correspondance avec l'OWASP Top 10 CI/CD
 
 | Risque | Contrôles appliqués | Preuve |
 |---|---|---|
-| **CICD-SEC-1** Flow control insuffisant | Ruleset `main-protection` : PR obligatoire, 7 contrôles requis à jour (*strict*), historique linéaire, **commits signés obligatoires** (`required_signatures`), pas de force-push ni de suppression, fils de discussion résolus. Environnement `production` : relecteur requis, branche `main` seulement. Branche `env/production` append-only. | `gh api repos/zak-li/secure-cicd-pipeline/rulesets` ; `…/environments/production` |
-| **CICD-SEC-2** IAM inadéquat | Un seul compte administrateur (projet individuel) ; jeton CI éphémère ; SA Kubernetes `ci-deployer` limité ; projet Argo CD restreint | `infra/terraform/ci-rbac.tf`, `deploy/argocd/templates/project.yaml` |
-| **CICD-SEC-3** Abus de la chaîne de dépendances | Dépendances Python **épinglées avec hash** (`--require-hashes`) ; images par **digest** ; Dependabot avec **délai de 7 jours** ; SCA Trivy | `app/requirements*.txt`, `Dockerfile`, `.github/dependabot.yml` |
-| **CICD-SEC-4** Poisoned Pipeline Execution | Pas de `pull_request_target` ; jobs auto-hébergés uniquement sur `push` vers `main` ; **approbation obligatoire** des workflows de PR de tout contributeur externe ; aucune donnée d'événement non fiable interpolée dans `run:` | `.github/workflows/devsecops.yml` ; `gh api …/actions/permissions/fork-pr-contributor-approval` |
-| **CICD-SEC-5** PBAC insuffisant | `permissions: contents: read` par défaut, élévation par job ; `GITHUB_TOKEN` en lecture seule par défaut au niveau du dépôt et incapable d'approuver des PR ; `persist-credentials: false` sauf dans le job de promotion | workflow ; `gh api …/actions/permissions/workflow` |
-| **CICD-SEC-6** Hygiène des identifiants | **Aucun secret statique** : OIDC pour Sigstore, `GITHUB_TOKEN` éphémère pour GHCR ; secret scanning + **push protection** ; Gitleaks sur tout l'historique ; secrets applicatifs générés dans le cluster | `gh api repos/zak-li/secure-cicd-pipeline --jq .security_and_analysis` |
-| **CICD-SEC-7** Configuration non sûre | Runner durci (utilisateur dédié sans sudo, binaire vérifié par SHA-256, espace de travail vidé à chaque job) ; API k3s liée à `127.0.0.1` ; secrets chiffrés au repos ; Pod Security *restricted* ; default-deny réseau | `infra/runner/setup-runner.sh`, `infra/k3d/cluster.yaml`, `infra/terraform/main.tf` |
-| **CICD-SEC-8** Services tiers non gouvernés | **Liste blanche d'actions** au niveau du dépôt (`allowed_actions: selected`) ; **SHA pinning obligatoire** ; outils en conteneurs épinglés par digest | `gh api …/actions/permissions` et `…/selected-actions` |
-| **CICD-SEC-9** Intégrité des artefacts | SBOM CycloneDX **attesté** ; **signature keyless** Cosign (Rekor) ; provenance SLSA ; vérification avant staging (`cosign verify`) **et à l'admission** (Kyverno) ; déploiement par digest uniquement | job `image`, `deploy/policies/` |
-| **CICD-SEC-10** Journalisation et visibilité | Résultats SARIF dans l'onglet *Security* ; artefacts de rapports (30–90 jours) ; résumé de la quality gate ; historique des déploiements GitHub ; historique Git de `env/production` ; journal Rekor ; OpenSSF Scorecard | onglet *Security*, *Actions*, *Deployments* |
+| CICD-SEC-1, contrôle de flux insuffisant | Le ruleset `main-protection` impose une PR, sept contrôles requis et à jour, un historique linéaire et des commits signés (`required_signatures`). Il interdit le force-push et la suppression, et exige que les discussions soient résolues. L'environnement `production` exige un relecteur et n'accepte que `main`. La branche `env/production` est en ajout seul. | `gh api repos/zak-li/secure-cicd-pipeline/rulesets`, puis `environments/production` |
+| CICD-SEC-2, gestion des identités inadaptée | Un seul compte administrateur pour un projet individuel, un jeton de CI éphémère, un ServiceAccount `ci-deployer` limité et un projet Argo CD restreint | [`ci-rbac.tf`](../infra/terraform/ci-rbac.tf), [`project.yaml`](../deploy/argocd/templates/project.yaml) |
+| CICD-SEC-3, abus de la chaîne de dépendances | Dépendances Python épinglées avec hash et `--require-hashes`, images épinglées par digest, Dependabot avec un délai de 7 jours, SCA avec Trivy | [`requirements.txt`](../app/requirements.txt), [`Dockerfile`](../Dockerfile), [`dependabot.yml`](../.github/dependabot.yml) |
+| CICD-SEC-4, exécution d'un pipeline empoisonné | Aucun `pull_request_target`, jobs auto-hébergés seulement sur un `push` vers `main`, approbation obligatoire des workflows de tout contributeur externe, aucune donnée d'événement non fiable interpolée dans un `run:` | [`devsecops.yml`](../.github/workflows/devsecops.yml), `actions/permissions/fork-pr-contributor-approval` |
+| CICD-SEC-5, contrôle d'accès du pipeline insuffisant | `contents: read` par défaut et élévation job par job, `GITHUB_TOKEN` en lecture seule au niveau du dépôt et incapable d'approuver une PR, `persist-credentials: false` sauf pour la promotion | Le workflow, et `actions/permissions/workflow` |
+| CICD-SEC-6, hygiène des identifiants | Aucun secret statique : OIDC pour Sigstore et `GITHUB_TOKEN` éphémère pour GHCR. Secret scanning et push protection, Gitleaks sur tout l'historique, secrets applicatifs générés dans le cluster | `gh api repos/zak-li/secure-cicd-pipeline --jq .security_and_analysis` |
+| CICD-SEC-7, configuration non sûre | Runner durci (utilisateur dédié sans sudo, binaire vérifié par SHA-256, espace de travail vidé à chaque job), API k3s limitée à `127.0.0.1`, secrets chiffrés au repos, Pod Security `restricted`, réseau en default-deny | [`setup-runner.sh`](../infra/runner/setup-runner.sh), [`cluster.yaml`](../infra/k3d/cluster.yaml), [`main.tf`](../infra/terraform/main.tf) |
+| CICD-SEC-8, services tiers non gouvernés | Liste blanche d'actions au niveau du dépôt avec `allowed_actions: selected`, épinglage par SHA obligatoire, outils en conteneurs épinglés par digest | `actions/permissions` et `actions/permissions/selected-actions` |
+| CICD-SEC-9, intégrité des artefacts mal vérifiée | SBOM CycloneDX attesté, signature Cosign sans clé inscrite dans Rekor, provenance SLSA, vérification avant le staging avec `cosign verify` puis à l'admission avec Kyverno, déploiement par digest uniquement | Job `image`, [`deploy/policies/`](../deploy/policies) |
+| CICD-SEC-10, journalisation et visibilité insuffisantes | Résultats SARIF dans l'onglet Security, rapports conservés de 30 à 90 jours, résumé de la quality gate, historique des déploiements GitHub, historique Git de `env/production`, journal Rekor, OpenSSF Scorecard | Onglets Security, Actions et Deployments |
 
 ## 5.2 Réglages GitHub appliqués
 
+Ces commandes relisent chaque réglage directement depuis l'API de GitHub :
+
 ```bash
 R=zak-li/secure-cicd-pipeline
-gh api repos/$R --jq '.security_and_analysis'                 # secret scanning + push protection
-gh api repos/$R/actions/permissions                           # allowed_actions: selected, sha_pinning_required: true
-gh api repos/$R/actions/permissions/selected-actions          # liste blanche
-gh api repos/$R/actions/permissions/workflow                  # GITHUB_TOKEN read, ne peut pas approuver de PR
+gh api repos/$R --jq '.security_and_analysis'
+gh api repos/$R/actions/permissions
+gh api repos/$R/actions/permissions/selected-actions
+gh api repos/$R/actions/permissions/workflow
 gh api repos/$R/actions/permissions/fork-pr-contributor-approval
-gh api repos/$R/rulesets                                      # main-protection, env-branches-append-only
+gh api repos/$R/rulesets
 gh api repos/$R/environments --jq '.environments[] | {name, protection_rules}'
 ```
 
 | Réglage | Valeur |
 |---|---|
-| Secret scanning / push protection | activés |
-| Dependabot alerts / security updates | activés |
-| Signalement privé de vulnérabilités | activé (`SECURITY.md`) |
-| Actions autorisées | GitHub + liste blanche explicite ; SHA obligatoire |
-| Permissions par défaut du `GITHUB_TOKEN` | lecture ; ne peut pas approuver de PR |
-| Workflows de PR externes | approbation requise pour tout contributeur externe |
-| Fusion | *squash* uniquement, branche supprimée après fusion |
-| Commits signés | exigés sur `main` ; commits du développeur signés par clé SSH (`gpg.format ssh`, `commit.gpgsign true`), clé déclarée comme *signing key* sur le compte ; fusions signées par GitHub |
+| Secret scanning et push protection | Activés |
+| Alertes et mises à jour de sécurité Dependabot | Activées |
+| Signalement privé de vulnérabilités | Activé, voir [`SECURITY.md`](../SECURITY.md) |
+| Actions autorisées | Actions GitHub et une liste blanche explicite, avec épinglage par SHA obligatoire |
+| Permissions par défaut du `GITHUB_TOKEN` | Lecture seule, sans droit d'approuver une PR |
+| Workflows de PR externes | Approbation requise pour tout contributeur externe |
+| Fusion | *Squash* uniquement, branche supprimée après la fusion |
+| Commits signés | Exigés sur `main`. Les commits du développeur sont signés par une clé SSH déclarée comme clé de signature sur le compte, et les fusions sont signées par GitHub. |
 
 ## 5.3 Runner auto-hébergé
 
 | Mesure | Détail |
 |---|---|
-| Isolation des déclencheurs | Seuls les jobs `deploy-staging`, `dast` et `verify-production` utilisent le label `vm-k3d`, et uniquement sur `push` vers `main` (code déjà revu et fusionné). |
-| Utilisateur | `gh-runner`, compte système sans mot de passe ni sudo, shell `nologin`. |
-| Kubernetes | kubeconfig dédié au ServiceAccount `ci-deployer` : `edit` dans `staging` uniquement, `get/patch` sur l'Application Argo CD de production (rafraîchissement), **aucun droit sur `production`**. Vérifié par `kubectl auth can-i`. |
-| Intégrité | Binaire du runner vérifié par SHA-256 (digest publié par GitHub) avant installation. |
-| Hygiène | Espace de travail vidé au démarrage de chaque job (`ACTIONS_RUNNER_HOOK_JOB_STARTED`). |
-| Risque accepté | Le groupe `docker` (nécessaire au conteneur ZAP) équivaut à root sur la VM. Mitigation : déclencheurs limités à `main`. Évolution : runners éphémères (Actions Runner Controller) ou Docker rootless. |
+| Déclencheurs | Seuls les jobs `deploy-staging`, `dast` et `verify-production` utilisent le label `vm-k3d`, et seulement sur un `push` vers `main`, donc sur du code déjà relu et fusionné. |
+| Utilisateur | `gh-runner`, un compte système sans mot de passe ni sudo, avec le shell `nologin`. |
+| Kubernetes | Un kubeconfig dédié au ServiceAccount `ci-deployer`, avec le rôle `edit` dans `staging` uniquement, `get` et `patch` sur l'Application Argo CD de la production pour la rafraîchir, et aucun droit sur `production`. Vérifié avec `kubectl auth can-i`. |
+| Intégrité | Le binaire du runner est vérifié par SHA-256, avec l'empreinte publiée par GitHub, avant l'installation. |
+| Hygiène | L'espace de travail est vidé au démarrage de chaque job, grâce à `ACTIONS_RUNNER_HOOK_JOB_STARTED`. |
+| Risque accepté | Le groupe `docker`, nécessaire au conteneur ZAP, équivaut à root sur la VM. Les déclencheurs limités à `main` réduisent ce risque, et les runners éphémères ou Docker rootless le supprimeraient. |
 
-Vérification du moindre privilège (sortie réelle) :
+Voici la vérification du moindre privilège, telle qu'elle s'affiche réellement :
 
 ```text
 can-i create deploy -n staging                             yes
@@ -68,6 +69,6 @@ can-i delete application/securenotes-production -n argocd  no
 
 | Écart | Raison | Évolution |
 |---|---|---|
-| Revue de PR à 0 approbation | Projet individuel : GitHub interdit d'approuver sa propre PR | 1 à 2 approbations + revue CODEOWNERS obligatoire en équipe |
-| Runner persistant | RAM de la VM | Runners éphémères (un pod par job) |
-| SLSA Build L2 | Build et signature dans le même workflow | Reusable workflow isolé (L3) + vérification de provenance à l'admission |
+| Revue de PR à 0 approbation | Le projet est individuel, et GitHub interdit d'approuver sa propre PR | Une à deux approbations et la relecture `CODEOWNERS` obligatoire dans une équipe |
+| Runner persistant | La RAM de la VM est limitée | Des runners éphémères, avec un pod par job |
+| SLSA Build niveau 2 | Le build et la signature se font dans le même workflow | Un workflow réutilisable isolé pour le niveau 3, et la vérification de la provenance à l'admission |
