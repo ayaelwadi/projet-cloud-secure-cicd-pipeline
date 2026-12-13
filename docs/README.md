@@ -1,31 +1,31 @@
 ## Documentation
 
-> La documentation du projet, rangée dans l'ordre où elle se lit : du sujet à la démonstration.
+> The project documentation, in reading order: from the brief to the demo.
 
-Chaque document correspond à un livrable de la section 4 du [sujet](00-sujet.md).
+Each document matches a deliverable from section 4 of the [subject](00-subject.md).
 
-| # | Document | Livrable du sujet |
+| # | Document | Deliverable |
 |---|---|---|
-| 0 | [Sujet du projet](00-sujet.md) | Énoncé |
-| 1 | [Cahier des charges](01-cahier-des-charges.md) | 1 |
-| 2 | [État de l'art DevSecOps](02-etat-de-l-art.md) | 1 |
-| 3 | [Dossier d'architecture](03-architecture.md) | 4 et 7 |
-| 4 | [Politique de sécurité du pipeline](04-politique-securite.md) | 5 |
-| 5 | [Sécurisation de la chaîne, contrôles et preuves](05-controles-cicd.md) | Phase 5 |
-| 6 | [Guide du développeur](06-guide-developpeur.md) | 7 |
-| 7 | [Rapport de tests avant et après DevSecOps](07-rapport-tests.md) | 6 |
-| 8 | [Scénario de démonstration](08-demonstration.md) | 8 |
+| 0 | [Project subject](00-subject.md) | Brief |
+| 1 | [Requirements](01-requirements.md) | 1 |
+| 2 | [DevSecOps state of the art](02-state-of-the-art.md) | 1 |
+| 3 | [Architecture](03-architecture.md) | 4 and 7 |
+| 4 | [Pipeline security policy](04-security-policy.md) | 5 |
+| 5 | [Securing the pipeline, controls and evidence](05-cicd-controls.md) | Phase 5 |
+| 6 | [Developer guide](06-developer-guide.md) | 7 |
+| 7 | [Before and after test report](07-test-report.md) | 6 |
+| 8 | [Demo scenario](08-demo.md) | 8 |
 
-## Preuves
+## Evidence
 
-Les rapports bruts se trouvent dans [`evidence/`](evidence) : la sortie de [kube-bench](evidence/kube-bench-k3s-cis-1.11.txt), celle de [Docker Bench](evidence/docker-bench.txt) et la [synthèse DefectDojo](evidence/defectdojo.md).
+Raw reports live in [`evidence/`](evidence): the [kube-bench](evidence/kube-bench-k3s-cis-1.11.txt) output, the [Docker Bench](evidence/docker-bench.txt) output and the [DefectDojo summary](evidence/defectdojo.md).
 
-## Outils complémentaires
+## Supporting tools
 
-| Outil | Rôle |
+| Tool | Role |
 |---|---|
-| [`tools/defectdojo/`](../tools/defectdojo/README.md) | Centralisation et triage des constats |
-| [`scripts/metrics.py`](../scripts/metrics.py) | Métriques du pipeline : durées, taux de blocage, MTTR |
-| [`scripts/demo-vulnerable.sh`](../scripts/demo-vulnerable.sh) | PR piégée de la démonstration |
-| [`infra/runner/setup-runner.sh`](../infra/runner/setup-runner.sh) | Installation du runner durci |
-| [`infra/host/harden-docker.sh`](../infra/host/harden-docker.sh) | Durcissement CIS de l'hôte Docker |
+| [`tools/defectdojo/`](../tools/defectdojo/README.md) | Centralising and triaging findings |
+| [`scripts/metrics.py`](../scripts/metrics.py) | Pipeline metrics: durations, block rate, MTTR |
+| [`scripts/demo-vulnerable.sh`](../scripts/demo-vulnerable.sh) | Trapped pull request for the demo |
+| [`infra/runner/setup-runner.sh`](../infra/runner/setup-runner.sh) | Hardened runner setup |
+| [`infra/host/harden-docker.sh`](../infra/host/harden-docker.sh) | Docker host CIS hardening |

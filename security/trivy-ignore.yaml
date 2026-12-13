@@ -1,6 +1,6 @@
 # Accepted vulnerabilities (risk acceptance). Each entry needs: id, justification, owner, expiry.
 # Expired entries stop being ignored automatically, so the pipeline fails again and forces a review.
-# Process: docs/04-politique-securite.md, section "Exceptions".
+# Process: docs/04-security-policy.md, section "Exceptions".
 vulnerabilities: []
 #  - id: CVE-YYYY-NNNNN
 #    paths: ["usr/lib/x86_64-linux-gnu/libexample.so"]

@@ -14,7 +14,7 @@ metadata:
   labels: {{- include "sn.labels" . | nindent 4 }}
     app.kubernetes.io/name: securenotes-db
   annotations:
-    # Documented exception (docs/04-politique-securite.md): official image owns its data dir as uid 70
+    # Documented exception (docs/04-security-policy.md): official image owns its data dir as uid 70
     checkov.io/skip1: CKV_K8S_40=postgres alpine image runs as uid 70 by design; non-root is still enforced
 spec:
   serviceName: {{ include "sn.name" . }}-db

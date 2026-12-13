@@ -1,18 +1,18 @@
-## Politique de sécurité
+## Security Policy
 
-> Comment signaler une vulnérabilité de `secure-cicd-pipeline`, et comment vérifier qu'une image publiée vient bien de ce dépôt.
+> How to report a vulnerability in `secure-cicd-pipeline`, and how to check that a published image really comes from this repository.
 
-## Signaler une vulnérabilité
+## Reporting a vulnerability
 
-Merci de ne pas ouvrir de ticket public. Utilisez le signalement privé de GitHub, dans l'onglet *Security*, rubrique *Report a vulnerability*. Nous accusons réception sous 72 heures.
+Please do not open a public issue. Use GitHub's private reporting, in the *Security* tab, under *Report a vulnerability*. We acknowledge reports within 72 hours.
 
-## Versions maintenues
+## Supported versions
 
-Seule la dernière image construite depuis `main`, publiée sous `ghcr.io/zak-li/secure-cicd-pipeline`, est maintenue.
+Only the latest image built from `main`, published as `ghcr.io/zak-li/secure-cicd-pipeline`, is supported.
 
-## Vérifier une image
+## Verifying an image
 
-Le pipeline signe chaque image sans clé avec Sigstore et lui attache une attestation SBOM CycloneDX. Ces deux commandes vérifient que l'image a été produite par le workflow de `main` :
+The pipeline signs every image keylessly with Sigstore and attaches a CycloneDX SBOM attestation to it. These two commands check that the image was produced by the `main` workflow:
 
 ```bash
 cosign verify ghcr.io/zak-li/secure-cicd-pipeline@sha256:<digest> \
@@ -24,4 +24,4 @@ cosign verify-attestation --type cyclonedx ghcr.io/zak-li/secure-cicd-pipeline@s
   --certificate-identity https://github.com/zak-li/secure-cicd-pipeline/.github/workflows/devsecops.yml@refs/heads/main
 ```
 
-Les règles de sécurité du pipeline, avec ses seuils bloquants, ses exceptions et le traitement des faux positifs, sont décrites dans [`docs/04-politique-securite.md`](docs/04-politique-securite.md).
+The pipeline's security rules, with its blocking thresholds, exceptions and false-positive handling, are described in [`docs/04-security-policy.md`](docs/04-security-policy.md).

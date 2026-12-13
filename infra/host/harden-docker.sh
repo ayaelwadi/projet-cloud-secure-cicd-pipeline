@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # CIS Docker Benchmark hardening of the lab VM (Docker host of the k3d cluster and of the runner).
 # Idempotent. Run as root:  sudo bash infra/host/harden-docker.sh
-# Verify with docker-bench-security (see docs/07-rapport-tests.md).
+# Verify with docker-bench-security (see docs/07-test-report.md).
 #
 # Deliberately NOT applied (incompatible with k3s-in-Docker, documented as accepted risks):
 #   2.9 userns-remap and 2.14 no-new-privileges (the k3d node must run privileged),

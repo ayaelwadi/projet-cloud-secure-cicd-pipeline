@@ -19,7 +19,7 @@
 6	FAIL	(Path Traversal)
 7	FAIL	(Remote File Inclusion)
 40009	FAIL	(Server Side Include)
-10202	IGNORE	(Absence of Anti-CSRF Tokens: JSON API without cookies/session, see docs/04-politique-securite.md)
+10202	IGNORE	(Absence of Anti-CSRF Tokens: JSON API without cookies/session, see docs/04-security-policy.md)
 10049	IGNORE	(Storable and Cacheable Content: informational)
 10096	IGNORE	(Timestamp Disclosure: created_at is a business field)
 10035	IGNORE	(Strict-Transport-Security: lab served over plain HTTP, TLS terminated upstream in production)

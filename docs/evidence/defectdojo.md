@@ -1,36 +1,36 @@
-# DefectDojo : synthèse des constats importés
+# DefectDojo: summary of imported findings
 
-Cette synthèse résume les constats du produit `SecureNotes` importés dans DefectDojo 3.6.1, lancé à la demande sur la VM avec [`start.sh`](../../tools/defectdojo/start.sh). L'import a été fait le 12 décembre 2026 avec [`defectdojo-import.sh`](../../scripts/defectdojo-import.sh), en mode réimport, ce qui déduplique les constats et ferme ceux qui ont été corrigés. Il porte sur deux runs : celui de la PR piégée, sur la branche `demo/vulnerable-20261212-1920`, qui a été bloqué, et un run de `main`, vert et déployé en production.
+This summary covers the `SecureNotes` product findings imported into DefectDojo 3.6.1, started on demand on the VM with [`start.sh`](../../tools/defectdojo/start.sh). The import ran on 12 December 2026 with [`defectdojo-import.sh`](../../scripts/defectdojo-import.sh), in reimport mode, which deduplicates findings and closes the ones that were fixed. It covers two runs: the trapped pull request on the `demo/vulnerable-20261212-1920` branch, which was blocked, and a `main` run, green and deployed to production.
 
-## Constats par test
+## Findings by test
 
-Le tableau compte tous les constats importés, qu'ils soient actifs ou non.
+The table counts every imported finding, active or not.
 
 | Engagement | Test | Critical | High | Medium | Low | Info | Total |
 |---|---|---|---|---|---|---|---|
 | CI/CD demo/vulnerable-20261212-1920 | Gitleaks, secrets | 0 | 0 | 1 | 0 | 0 | 1 |
 | CI/CD demo/vulnerable-20261212-1920 | Semgrep, SAST | 0 | 4 | 0 | 0 | 0 | 4 |
 | CI/CD demo/vulnerable-20261212-1920 | Trivy fs, SCA | 0 | 1 | 4 | 0 | 0 | 5 |
-| CI/CD main | Checkov, IaC | 0 | 0 | 1, risque accepté | 0 | 0 | 1 |
+| CI/CD main | Checkov, IaC | 0 | 0 | 1, accepted risk | 0 | 0 | 1 |
 | CI/CD main | Gitleaks, secrets | 0 | 0 | 0 | 0 | 0 | 0 |
 | CI/CD main | Semgrep, SAST | 0 | 0 | 0 | 0 | 0 | 0 |
 | CI/CD main | Trivy fs, SCA | 0 | 0 | 0 | 0 | 0 | 0 |
 | CI/CD main | Trivy image | 0 | 0 | 0 | 0 | 0 | 0 |
-| CI/CD main | ZAP, scan d'API | 0 | 0 | 0 | 1 | 2 | 3 |
+| CI/CD main | ZAP, API scan | 0 | 0 | 0 | 1 | 2 | 3 |
 | CI/CD main | ZAP, baseline | 0 | 0 | 0 | 0 | 3 | 3 |
 
-Au total, 17 constats ont été importés, dont 16 sont actifs. Le constat Checkov `CKV_K8S_40`, qui vient de l'UID 70 de l'image officielle de PostgreSQL, est l'exception documentée dans [la politique de sécurité](../04-politique-securite.md). Il est passé à l'état *risk accepted* dans DefectDojo, avec une note.
+In total, 17 findings were imported, of which 16 are active. The Checkov finding `CKV_K8S_40`, caused by UID 70 in the official PostgreSQL image, is the exception documented in [the security policy](../04-security-policy.md). It is set to *risk accepted* in DefectDojo, with a note.
 
-## Constats High et Critical
+## High and Critical findings
 
-Tous viennent de la PR piégée, et aucun ne concerne `main`.
+All of them come from the trapped pull request, and none concerns `main`.
 
-| Test | Constat |
+| Test | Finding |
 |---|---|
-| Semgrep, SAST | Dockerfile sans `USER` : le programme du conteneur peut tourner en root |
-| Semgrep, SAST | `sqlalchemy.text` reçoit la requête construite presque sans transformation |
-| Semgrep, SAST | SQL construit par formatage de chaîne et passé à `sqlalchemy.text()`, risque d'injection SQL |
-| Semgrep, SAST | Variable de type identifiant affectée à une chaîne littérale au lieu d'un secret monté |
-| Trivy fs, SCA | `requests` 2.19.1, `CVE-2018-18074`, sévérité `HIGH`, corrigée en 2.20.0 |
+| Semgrep, SAST | Dockerfile without `USER`: the container program may run as root |
+| Semgrep, SAST | `sqlalchemy.text` receives the constructed query almost unchanged |
+| Semgrep, SAST | SQL built with string formatting and passed to `sqlalchemy.text()`, SQL injection risk |
+| Semgrep, SAST | Credential-like variable assigned a string literal instead of a mounted secret |
+| Trivy fs, SCA | `requests` 2.19.1, `CVE-2018-18074`, `HIGH` severity, fixed in 2.20.0 |
 
-Sur `main`, il ne reste que des alertes ZAP `Low` et `Info`, déjà documentées dans [`rules.tsv`](../../security/zap/rules.tsv), et l'exception acceptée. Chaque constat `High` de la PR piégée correspond à un contrôle qui a bloqué la fusion, comme le montre la section 7.4 du [rapport de tests](../07-rapport-tests.md).
+On `main`, only ZAP `Low` and `Info` alerts remain, already documented in [`rules.tsv`](../../security/zap/rules.tsv), plus the accepted exception. Each `High` finding of the trapped pull request matches a control that blocked the merge, as section 7.4 of the [test report](../07-test-report.md) shows.

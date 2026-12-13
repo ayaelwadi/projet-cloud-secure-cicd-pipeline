@@ -14,7 +14,7 @@ function render(notes) {
     const p = document.createElement("p");
     p.textContent = n.body;
     const t = document.createElement("time");
-    t.textContent = n.created_at ? new Date(n.created_at).toLocaleString("fr-FR") : "";
+    t.textContent = n.created_at ? new Date(n.created_at).toLocaleString("en-GB") : "";
     li.append(h, p, t);
     list.append(li);
   }

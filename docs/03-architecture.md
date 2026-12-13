@@ -1,81 +1,81 @@
-# 3. Dossier d'architecture
+# 3. Architecture
 
-Ce document décrit les composants de la chaîne, le chemin que suit un commit jusqu'à la production et les raisons de chaque choix technique. Il se termine par la reconstruction de l'environnement et par les évolutions envisagées.
+This document describes the components of the pipeline, the path a commit follows to production and the reasoning behind each technical choice. It ends with how to rebuild the environment and the planned improvements.
 
-## 3.1 Vue d'ensemble
+## 3.1 Overview
 
-La chaîne s'appuie sur quatre ensembles qui ont chacun un rôle précis.
+The pipeline relies on four building blocks, each with a clear role.
 
-- `Poste du développeur.` Les hooks [`pre-commit`](../.pre-commit-config.yaml) lancent Gitleaks, Ruff et Hadolint avant chaque commit, et les commits sont signés par une clé SSH.
-- `GitHub.` Le dépôt public est protégé par des rulesets, `CODEOWNERS` et la push protection. Les jobs de contrôle et de construction tournent sur des runners hébergés et éphémères. Leurs résultats SARIF alimentent l'onglet Security, et les images, avec leurs signatures et attestations, sont publiées sur GHCR.
-- `Sigstore public.` Fulcio délivre le certificat de signature à partir du jeton OIDC du workflow, et Rekor garde la trace publique de chaque signature.
-- `VM de laboratoire.` Une VM Ubuntu 24.04 héberge le runner auto-hébergé, qui tourne sous l'utilisateur `gh-runner` avec le ServiceAccount `ci-deployer`, le conteneur OWASP ZAP, un cluster k3d avec Kyverno, Argo CD et les namespaces `staging` et `production`, ainsi que DefectDojo à la demande.
+- `Developer workstation.` [`pre-commit`](../.pre-commit-config.yaml) hooks run Gitleaks, Ruff and Hadolint before each commit, and commits are signed with an SSH key.
+- `GitHub.` The public repository is protected by rulesets, `CODEOWNERS` and push protection. Check and build jobs run on ephemeral hosted runners. Their SARIF results feed the Security tab, and images, with their signatures and attestations, are published to GHCR.
+- `Public Sigstore.` Fulcio issues the signing certificate from the workflow's OIDC token, and Rekor keeps a public record of every signature.
+- `Lab VM.` An Ubuntu 24.04 VM hosts the self-hosted runner, running as the `gh-runner` user with the `ci-deployer` service account, the OWASP ZAP container, a k3d cluster with Kyverno, Argo CD and the `staging` and `production` namespaces, and DefectDojo on demand.
 
-Le flux est le suivant. Un commit poussé sur GitHub passe par les contrôles statiques, puis l'image est construite, signée par OIDC auprès de Fulcio et inscrite dans Rekor. Sur `main`, le runner de la VM déploie l'image en staging avec Helm, puis ZAP l'attaque. Si la quality gate est verte et que la production est approuvée, la CI pousse un commit sur `env/production`. Argo CD tire ce commit et met à jour la production. À chaque création de pod, Kyverno vérifie la signature et l'attestation SBOM de l'image sur GHCR.
+The flow is as follows. A commit pushed to GitHub goes through the static checks, then the image is built, signed through OIDC with Fulcio and recorded in Rekor. On `main`, the VM runner deploys the image to staging with Helm, then ZAP attacks it. If the quality gate is green and production is approved, the CI pushes a commit to `env/production`. Argo CD pulls that commit and updates production. Each time a pod is created, Kyverno verifies the image's signature and SBOM attestation on GHCR.
 
-## 3.2 Flux de livraison
+## 3.2 Delivery flow
 
-| Étape | Déclencheur | Où | Bloque si |
+| Stage | Trigger | Where | Blocks when |
 |---|---|---|---|
-| pre-commit | `git commit` | Poste | un secret, une erreur de lint ou de Dockerfile |
-| Secrets, Gitleaks | PR et push | Hébergé | un secret, sur tout l'historique |
-| Lint et tests | PR et push | Hébergé | Ruff, un test en échec, une couverture sous 85 % |
-| SAST, Semgrep | PR et push | Hébergé | un constat de sévérité `ERROR` |
-| SCA, Trivy fs | PR et push | Hébergé | une CVE `CRITICAL` ou `HIGH` qui a un correctif |
-| IaC, Checkov, Hadolint, Trivy config | PR et push | Hébergé | tout échec non justifié |
-| Image | PR et push | Hébergé | une CVE `CRITICAL` ou `HIGH` corrigeable dans l'image, une licence interdite |
-| Publication, SBOM, signature | push sur `main` | Hébergé, avec OIDC | ne bloque pas |
-| Staging | push sur `main` | Runner de la VM | une signature invalide, un rollout en échec avec retour arrière automatique, un smoke test raté |
-| DAST, ZAP | push sur `main` | Runner de la VM | une règle `FAIL` de [`rules.tsv`](../security/zap/rules.tsv) |
-| Quality gate | toujours | Hébergé | un seul contrôle en échec, avec blocage et notification |
-| Approbation | environnement `production` | GitHub | le refus du relecteur |
-| Promotion GitOps | après approbation | Hébergé | ne bloque pas, c'est un commit sur `env/production` |
-| Production | Argo CD | Cluster | un refus de Kyverno, une application qui n'est pas *Healthy* |
+| pre-commit | `git commit` | Workstation | a secret, a lint or Dockerfile error |
+| Secrets, Gitleaks | Pull request and push | Hosted | a secret, anywhere in the history |
+| Lint and tests | Pull request and push | Hosted | Ruff, a failing test, coverage below 85% |
+| SAST, Semgrep | Pull request and push | Hosted | an `ERROR` severity finding |
+| SCA, Trivy fs | Pull request and push | Hosted | a `CRITICAL` or `HIGH` CVE with a fix |
+| IaC, Checkov, Hadolint, Trivy config | Pull request and push | Hosted | any unjustified failure |
+| Image | Pull request and push | Hosted | a fixable `CRITICAL` or `HIGH` CVE in the image, a forbidden licence |
+| Publishing, SBOM, signing | push to `main` | Hosted, with OIDC | does not block |
+| Staging | push to `main` | VM runner | an invalid signature, a failed rollout with automatic rollback, a failed smoke test |
+| DAST, ZAP | push to `main` | VM runner | a `FAIL` rule in [`rules.tsv`](../security/zap/rules.tsv) |
+| Quality gate | always | Hosted | any failing control, with a block and a notification |
+| Approval | `production` environment | GitHub | the reviewer rejects it |
+| GitOps promotion | after approval | Hosted | does not block, it is a commit on `env/production` |
+| Production | Argo CD | Cluster | a Kyverno rejection, an application that is not *Healthy* |
 
-## 3.3 Choix techniques
+## 3.3 Technical choices
 
-### Application et image
+### Application and image
 
-L'application utilise Flask, SQLAlchemy Core et PostgreSQL. Cette pile garde une petite surface d'attaque et permet des requêtes entièrement paramétrées. Les entrées sont validées strictement, les erreurs sont renvoyées en JSON générique et les en-têtes de sécurité sont posés sur chaque réponse, dont une CSP `default-src 'none'` et `X-Frame-Options`. L'interface n'insère le contenu des utilisateurs qu'avec `textContent`, jamais avec `innerHTML`, ce qui supprime le XSS côté client et permet une CSP sans `unsafe-inline`. Les secrets sont lus dans des fichiers montés, désignés par les variables `*_FILE`, et jamais dans des variables d'environnement.
+The application uses Flask, SQLAlchemy Core and PostgreSQL. This stack keeps a small attack surface and allows fully parameterised queries. Inputs are strictly validated, errors are returned as generic JSON and security headers are set on every response, including a `default-src 'none'` CSP and `X-Frame-Options`. The interface only inserts user content with `textContent`, never with `innerHTML`, which removes client-side XSS and allows a CSP without `unsafe-inline`. Secrets are read from mounted files, referenced by the `*_FILE` variables, and never from environment variables.
 
-Le [`Dockerfile`](../Dockerfile) est multi-stage. Sa base Alpine, épinglée par digest, avait 0 CVE `CRITICAL` ou `HIGH` au moment du choix, contre 56 pour `python:3.12-slim`. Les dépendances sont installées avec `--require-hashes`, l'image s'exécute sous l'utilisateur non-root `10001`, `pip` et `apk` sont supprimés de l'image finale, et un `HEALTHCHECK` est déclaré.
+The [`Dockerfile`](../Dockerfile) is multi-stage. Its Alpine base, pinned by digest, had 0 `CRITICAL` or `HIGH` CVEs when it was chosen, against 56 for `python:3.12-slim`. Dependencies are installed with `--require-hashes`, the image runs as the non-root user `10001`, `pip` and `apk` are removed from the final image, and a `HEALTHCHECK` is declared.
 
 ### Pipeline
 
-Les permissions par défaut se limitent à `contents: read`, et chaque job demande explicitement ce dont il a besoin : `packages: write`, `id-token: write`, `security-events: write`, ou `contents: write` pour la seule promotion. Les actions sont épinglées par SHA, limitées à une liste blanche au niveau du dépôt, et l'épinglage par SHA est imposé par GitHub. Gitleaks, Semgrep, Checkov et ZAP tournent dans des conteneurs épinglés par digest. Trivy passe deux fois : une passe SARIF qui montre toutes les sévérités et une passe bloquante qui applique le seuil. Enfin, les jobs auto-hébergés ne tournent que sur un `push` vers `main`, si bien qu'une PR, même venue d'un fork, ne s'exécute jamais sur la VM.
+Default permissions are limited to `contents: read`, and each job explicitly asks for what it needs: `packages: write`, `id-token: write`, `security-events: write`, or `contents: write` for the promotion only. Actions are pinned by SHA, limited to an allow-list at repository level, and GitHub enforces SHA pinning. Gitleaks, Semgrep, Checkov and ZAP run in containers pinned by digest. Trivy runs twice: a SARIF pass that shows every severity and a blocking pass that applies the threshold. Finally, self-hosted jobs only run on a `push` to `main`, so a pull request, even from a fork, never runs on the VM.
 
 ### Kubernetes
 
-k3d fait tourner k3s dans Docker. Le cluster se crée en quelques secondes et se recrée à volonté. Son API n'écoute que sur `127.0.0.1`, ses secrets sont chiffrés au repos avec `--secrets-encryption`, et Traefik et metrics-server sont désactivés pour économiser la RAM.
+k3d runs k3s inside Docker. The cluster is created in seconds and can be rebuilt at will. Its API only listens on `127.0.0.1`, its secrets are encrypted at rest with `--secrets-encryption`, and Traefik and metrics-server are disabled to save RAM.
 
-[Terraform](../infra/terraform) gère la base du cluster : les namespaces avec Pod Security `restricted` en mode enforce, audit et warn, les quotas et LimitRange, une NetworkPolicy default-deny, Kyverno, Argo CD et le RBAC de la CI.
+[Terraform](../infra/terraform) manages the cluster baseline: namespaces with Pod Security `restricted` in enforce, audit and warn modes, quotas and LimitRanges, a default-deny NetworkPolicy, Kyverno, Argo CD and the CI's RBAC.
 
-Le [chart Helm](../deploy/helm/securenotes) est durci : système de fichiers racine en lecture seule, `drop: [ALL]`, `seccompProfile: RuntimeDefault`, `automountServiceAccountToken: false`, ressources et sondes déclarées, NetworkPolicies entre l'application et la base. Il n'accepte qu'une image par digest et échoue sinon. Le mot de passe de la base est généré dans le cluster au premier déploiement puis conservé, grâce à `lookup` côté Helm et à `ignoreDifferences` côté Argo CD.
+The [Helm chart](../deploy/helm/securenotes) is hardened: read-only root filesystem, `drop: [ALL]`, `seccompProfile: RuntimeDefault`, `automountServiceAccountToken: false`, declared resources and probes, NetworkPolicies between the application and the database. It only accepts an image by digest and fails otherwise. The database password is generated in the cluster on first install and then kept, thanks to `lookup` on the Helm side and `ignoreDifferences` on the Argo CD side.
 
-Les [politiques Kyverno](../deploy/policies) sont écrites en CEL.
+The [Kyverno policies](../deploy/policies) are written in CEL.
 
-- `verify-image-signature.` Cette ImageValidatingPolicy exige une signature sans clé de l'identité `devsecops.yml@refs/heads/main` et une attestation SBOM CycloneDX, toutes deux vérifiées dans Rekor.
-- `pod-supply-chain-and-hardening.` Cette ValidatingPolicy impose un registre de confiance, un digest, des requests et limits, et un système de fichiers racine en lecture seule.
-- `Autogen.` Les règles s'appliquent aussi aux Deployments, StatefulSets et ReplicaSets, si bien que le refus apparaît dès le `helm upgrade`.
+- `verify-image-signature.` This ImageValidatingPolicy requires a keyless signature from the `devsecops.yml@refs/heads/main` identity and a CycloneDX SBOM attestation, both verified against Rekor.
+- `pod-supply-chain-and-hardening.` This ValidatingPolicy requires a trusted registry, a digest, requests and limits, and a read-only root filesystem.
+- `Autogen.` The rules also apply to Deployments, StatefulSets and ReplicaSets, so a rejection shows up as early as the `helm upgrade`.
 
-### Staging poussé, production tirée
+### Staging pushed, production pulled
 
-Le staging est déployé par la CI, car le DAST a besoin d'un retour rapide. Le runner utilise pour cela un ServiceAccount limité au namespace `staging`.
+Staging is deployed by the CI, because DAST needs fast feedback. The runner uses a service account limited to the `staging` namespace for this.
 
-La CI ne touche jamais la production. Elle ajoute un commit à la branche `env/production`, protégée en ajout seul, qui contient l'arbre testé et le digest signé. Argo CD tire ce commit et le réconcilie. Le projet Argo CD `securenotes` n'autorise que ce dépôt, ce namespace et une liste fermée de types de ressources.
+The CI never touches production. It appends a commit to the `env/production` branch, protected as append-only, which holds the tested tree and the signed digest. Argo CD pulls that commit and reconciles it. The `securenotes` Argo CD project only allows this repository, this namespace and a closed list of resource kinds.
 
-## 3.4 Environnements
+## 3.4 Environments
 
 | | Staging | Production |
 |---|---|---|
 | Namespace | `staging` | `production` |
-| Accès | NodePort `30080` | NodePort `30081` |
-| Déploiement | Helm par la CI, avec `--atomic` | Argo CD, avec synchronisation automatique, prune et self-heal |
-| Réplicas de l'application | 1 | 2 |
-| Quotas | 2 CPU et 1,5 Gi | 3 CPU et 2 Gi |
-| Approbation | aucune | un relecteur, dans l'environnement GitHub |
+| Access | NodePort `30080` | NodePort `30081` |
+| Deployment | Helm by the CI, with `--atomic` | Argo CD, with automatic sync, prune and self-heal |
+| Application replicas | 1 | 2 |
+| Quotas | 2 CPU and 1.5 Gi | 3 CPU and 2 Gi |
+| Approval | none | one reviewer, in the GitHub environment |
 
-## 3.5 Reconstruction de l'environnement
+## 3.5 Rebuilding the environment
 
 ```bash
 k3d cluster create --config infra/k3d/cluster.yaml
@@ -85,10 +85,10 @@ terraform apply
 sudo infra/runner/setup-runner.sh "$(gh api -X POST repos/zak-li/secure-cicd-pipeline/actions/runners/registration-token --jq .token)"
 ```
 
-## 3.6 Évolutions possibles
+## 3.6 Future work
 
-- `Cloud managé.` EKS ou AKS, avec une fédération OIDC entre GitHub et le cloud pour n'avoir aucune clé statique, et un registre privé.
-- `Runners éphémères.` Actions Runner Controller, avec un pod par job à la place d'un runner persistant.
-- `SLSA Build L3.` Un workflow réutilisable et isolé pour le build et la signature, et une vérification de la provenance à l'admission.
-- `Déploiement canary.` Argo Rollouts, avec une analyse automatique des métriques.
-- `Exposition et supervision.` TLS avec cert-manager, Ingress, WAF, puis Prometheus, Grafana et des alertes.
+- `Managed cloud.` EKS or AKS, with OIDC federation between GitHub and the cloud for zero static keys, and a private registry.
+- `Ephemeral runners.` Actions Runner Controller, with one pod per job instead of a persistent runner.
+- `SLSA Build L3.` An isolated reusable workflow for build and signing, and provenance verification at admission.
+- `Canary deployment.` Argo Rollouts, with automatic metric analysis.
+- `Exposure and monitoring.` TLS with cert-manager, Ingress, WAF, then Prometheus, Grafana and alerting.

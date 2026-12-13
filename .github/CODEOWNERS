@@ -1,4 +1,4 @@
-# Toute modification est revue par le propriétaire ; pipeline, politiques et infrastructure sont les plus sensibles.
+# Every change is reviewed by the owner; the pipeline, policies and infrastructure are the most sensitive.
 *                   @zak-li
 /.github/           @zak-li
 /security/          @zak-li

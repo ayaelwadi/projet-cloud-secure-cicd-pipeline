@@ -87,21 +87,21 @@ def main() -> None:
 
     total = len(runs)
     ok = sum(r["conclusion"] == "success" for r in runs)
-    print(f"# Métriques DevSecOps : {args.repo}\n")
-    print(f"Runs analysés : **{total}** (succès : {ok}, échecs/blocages : {total - ok}, "
-          f"taux de succès : {100 * ok / total:.0f} %)\n" if total else "Aucun run.\n")
-    print("| Pipeline | Runs | Durée médiane | Durée max |\n|---|---|---|---|")
+    print(f"# DevSecOps metrics: {args.repo}\n")
+    print(f"Runs analysed: **{total}** (succeeded: {ok}, failed or blocked: {total - ok}, "
+          f"success rate: {100 * ok / total:.0f}%)\n" if total else "No runs.\n")
+    print("| Pipeline | Runs | Median duration | Max duration |\n|---|---|---|---|")
     for kind, vals in durations.items():
         print(f"| {kind} | {len(vals)} | {minutes(statistics.median(vals))} | {minutes(max(vals))} |")
-    print("\n| Job | Durée médiane (succès) |\n|---|---|")
+    print("\n| Job | Median duration (successful runs) |\n|---|---|")
     for name, vals in sorted(job_durations.items(), key=lambda kv: -statistics.median(kv[1])):
         print(f"| {name} | {minutes(statistics.median(vals))} |")
-    print("\n| Contrôle ayant bloqué | Nombre de runs |\n|---|---|")
+    print("\n| Blocking control | Runs |\n|---|---|")
     for name, n in blocked_by.most_common():
         print(f"| {name} | {n} |")
     if fixes:
-        print(f"\n**MTTR** (du blocage au run vert sur la même branche) : médiane {minutes(statistics.median(fixes))}, "
-              f"sur {len(fixes)} correction(s).")
+        print(f"\n**MTTR** (from block to green run on the same branch): median {minutes(statistics.median(fixes))}, "
+              f"over {len(fixes)} fix(es).")
 
 
 if __name__ == "__main__":

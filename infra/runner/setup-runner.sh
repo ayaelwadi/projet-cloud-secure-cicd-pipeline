@@ -3,7 +3,7 @@
 # Usage (on the VM, as an admin):  sudo ./setup-runner.sh <registration-token>
 #   token: gh api -X POST repos/zak-li/secure-cicd-pipeline/actions/runners/registration-token --jq .token
 #
-# Hardening (docs/05-controles-cicd.md):
+# Hardening (docs/05-cicd-controls.md):
 #   - dedicated system user "gh-runner", no sudo, no login shell
 #   - only jobs labelled "vm-k3d", which the workflow uses for push-to-main jobs only (never PRs)
 #   - Kubernetes access through the "ci-deployer" ServiceAccount (staging only, no production)

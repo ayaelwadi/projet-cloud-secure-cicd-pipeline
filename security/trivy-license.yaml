@@ -1,4 +1,4 @@
-# Licence policy (docs/04-politique-securite.md, "Licences").
+# Licence policy (docs/04-security-policy.md, "Licences").
 #   forbidden  -> CRITICAL -> blocks the pipeline
 #   restricted -> HIGH     -> reported, reviewed (copyleft: GPL/LGPL allowed when unmodified / dynamically linked)
 license:
