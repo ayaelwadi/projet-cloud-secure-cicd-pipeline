@@ -1,0 +1,4 @@
+repoURL: https://github.com/zak-li/secure-cicd-pipeline.git
+# Append-only promotion branch written by the pipeline after the quality gate + manual approval.
+targetRevision: env/production
+destinationNamespace: production

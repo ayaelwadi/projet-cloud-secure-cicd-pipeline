@@ -1,0 +1,8 @@
+namespaces: [staging, production]
+failureAction: Enforce          # Audit while tuning (report only), Enforce once stable (block)
+appImage: ghcr.io/zak-li/secure-cicd-pipeline*
+# Keyless (Sigstore) identity allowed to sign images: only the main-branch pipeline of this repository
+signer:
+  issuer: https://token.actions.githubusercontent.com
+  subject: https://github.com/zak-li/secure-cicd-pipeline/.github/workflows/devsecops.yml@refs/heads/main
+allowedRegistriesRegex: '^(ghcr\.io/zak-li/|docker\.io/library/postgres[:@])'

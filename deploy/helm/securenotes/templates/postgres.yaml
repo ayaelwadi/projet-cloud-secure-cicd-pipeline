@@ -1,0 +1,109 @@
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: {{ include "sn.name" . }}-db
+  namespace: {{ .Release.Namespace }}
+  labels: {{- include "sn.labels" . | nindent 4 }}
+automountServiceAccountToken: false
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: {{ include "sn.name" . }}-db
+  namespace: {{ .Release.Namespace }}
+  labels: {{- include "sn.labels" . | nindent 4 }}
+    app.kubernetes.io/name: securenotes-db
+  annotations:
+    # Documented exception (docs/04-politique-securite.md): official image owns its data dir as uid 70
+    checkov.io/skip1: CKV_K8S_40=postgres alpine image runs as uid 70 by design; non-root is still enforced
+spec:
+  serviceName: {{ include "sn.name" . }}-db
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/instance: {{ .Release.Name }}
+      app.kubernetes.io/name: securenotes-db
+  template:
+    metadata:
+      labels: {{- include "sn.labels" . | nindent 8 }}
+        app.kubernetes.io/name: securenotes-db
+    spec:
+      serviceAccountName: {{ include "sn.name" . }}-db
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 70          # "postgres" user of the alpine image
+        runAsGroup: 70
+        fsGroup: 70
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: postgres
+          image: {{ .Values.postgres.image }}
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: pg
+              containerPort: 5432
+          env:
+            - name: POSTGRES_USER
+              value: securenotes
+            - name: POSTGRES_DB
+              value: securenotes
+            - name: POSTGRES_PASSWORD_FILE
+              value: /run/secrets/securenotes/db-password
+            - name: PGDATA
+              value: /var/lib/postgresql/data/pgdata
+          securityContext: {{- include "sn.containerSecurity" . | nindent 12 }}
+          resources: {{- toYaml .Values.postgres.resources | nindent 12 }}
+          livenessProbe:
+            exec: { command: ["pg_isready", "-U", "securenotes"] }
+            periodSeconds: 15
+            timeoutSeconds: 5
+            failureThreshold: 5
+          readinessProbe:
+            exec: { command: ["pg_isready", "-U", "securenotes"] }
+            periodSeconds: 5
+            timeoutSeconds: 3
+          volumeMounts:
+            - name: data
+              mountPath: /var/lib/postgresql/data
+            - name: run
+              mountPath: /var/run/postgresql
+            - name: tmp
+              mountPath: /tmp
+            - name: secrets
+              mountPath: /run/secrets/securenotes
+              readOnly: true
+      volumes:
+        - name: run
+          emptyDir: {}
+        - name: tmp
+          emptyDir: {}
+        - name: secrets
+          secret:
+            secretName: {{ include "sn.name" . }}-secrets
+            defaultMode: 0440
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+      spec:
+        accessModes: ["ReadWriteOnce"]
+        resources:
+          requests:
+            storage: {{ .Values.postgres.storage }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "sn.name" . }}-db
+  namespace: {{ .Release.Namespace }}
+  labels: {{- include "sn.labels" . | nindent 4 }}
+spec:
+  clusterIP: None
+  selector:
+    app.kubernetes.io/instance: {{ .Release.Name }}
+    app.kubernetes.io/name: securenotes-db
+  ports:
+    - name: pg
+      port: 5432
+      targetPort: pg

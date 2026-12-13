@@ -1,0 +1,100 @@
+{{- if not .Values.image.digest }}{{ fail "image.digest is required: deploy by immutable digest only" }}{{ end }}
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: {{ include "sn.name" . }}-app
+  namespace: {{ .Release.Namespace }}
+  labels: {{- include "sn.labels" . | nindent 4 }}
+automountServiceAccountToken: false
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "sn.name" . }}-app
+  namespace: {{ .Release.Namespace }}
+  labels: {{- include "sn.labels" . | nindent 4 }}
+    app.kubernetes.io/name: securenotes-app
+spec:
+  replicas: {{ .Values.replicaCount }}
+  revisionHistoryLimit: 3
+  selector:
+    matchLabels:
+      app.kubernetes.io/instance: {{ .Release.Name }}
+      app.kubernetes.io/name: securenotes-app
+  template:
+    metadata:
+      labels: {{- include "sn.labels" . | nindent 8 }}
+        app.kubernetes.io/name: securenotes-app
+    spec:
+      serviceAccountName: {{ include "sn.name" . }}-app
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: app
+          image: "{{ .Values.image.repository }}@{{ .Values.image.digest }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          ports:
+            - name: http
+              containerPort: 8080
+          env:
+            - name: DB_HOST
+              value: {{ include "sn.name" . }}-db
+            - name: DB_PASSWORD_FILE
+              value: /run/secrets/securenotes/db-password
+            - name: API_TOKEN_FILE
+              value: /run/secrets/securenotes/api-token
+          securityContext: {{- include "sn.containerSecurity" . | nindent 12 }}
+          resources: {{- toYaml .Values.resources | nindent 12 }}
+          # timeouts sized for a loaded lab VM (2 vCPU, active DAST scan): avoid false restarts
+          startupProbe:
+            httpGet: { path: /healthz, port: http }
+            periodSeconds: 3
+            timeoutSeconds: 3
+            failureThreshold: 20
+          livenessProbe:
+            httpGet: { path: /healthz, port: http }
+            periodSeconds: 15
+            timeoutSeconds: 3
+            failureThreshold: 5
+          readinessProbe:
+            httpGet: { path: /readyz, port: http }
+            periodSeconds: 10
+            timeoutSeconds: 3
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+            - name: secrets
+              mountPath: /run/secrets/securenotes
+              readOnly: true
+      volumes:
+        - name: tmp
+          emptyDir: { medium: Memory, sizeLimit: 16Mi }
+        - name: secrets
+          secret:
+            secretName: {{ include "sn.name" . }}-secrets
+            defaultMode: 0440
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "sn.name" . }}-app
+  namespace: {{ .Release.Namespace }}
+  labels: {{- include "sn.labels" . | nindent 4 }}
+spec:
+  type: {{ .Values.service.type }}
+  selector:
+    app.kubernetes.io/instance: {{ .Release.Name }}
+    app.kubernetes.io/name: securenotes-app
+  ports:
+    - name: http
+      port: {{ .Values.service.port }}
+      targetPort: http
+      {{- if eq .Values.service.type "NodePort" }}
+      nodePort: {{ .Values.service.nodePort }}
+      {{- end }}

@@ -1,0 +1,4 @@
+# Production desired state. On the env/production branch this file is rewritten by the
+# pipeline (job "promote-production") with the digest that passed every control.
+image:
+  digest: ""

@@ -1,0 +1,36 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: securenotes-production
+  namespace: {{ .Release.Namespace }}
+  finalizers: [resources-finalizer.argocd.argoproj.io]
+spec:
+  project: securenotes
+  source:
+    repoURL: {{ .Values.repoURL | quote }}
+    targetRevision: {{ .Values.targetRevision | quote }}
+    path: deploy/helm/securenotes
+    helm:
+      releaseName: securenotes
+      valueFiles:
+        - values-prod.yaml
+        - ../../envs/production.yaml      # image digest promoted by the pipeline
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: {{ .Values.destinationNamespace }}
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true                       # manual drift in the cluster is reverted to Git
+    syncOptions:
+      - RespectIgnoreDifferences=true
+    retry:
+      limit: 3
+      backoff: { duration: 10s, factor: 2, maxDuration: 1m }
+  # Secret values are generated in-cluster on first install (Helm lookup is not available
+  # to Argo CD's renderer): keep the live values instead of regenerating them on each sync.
+  ignoreDifferences:
+    - group: ""
+      kind: Secret
+      name: securenotes-secrets
+      jsonPointers: [/data]

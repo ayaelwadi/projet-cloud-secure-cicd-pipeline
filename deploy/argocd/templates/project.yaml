@@ -1,0 +1,20 @@
+# Dedicated AppProject: this repo may only deploy namespaced app resources into "production".
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: securenotes
+  namespace: {{ .Release.Namespace }}
+spec:
+  description: SecureNotes production (least privilege)
+  sourceRepos: [{{ .Values.repoURL | quote }}]
+  destinations:
+    - server: https://kubernetes.default.svc
+      namespace: {{ .Values.destinationNamespace }}
+  clusterResourceWhitelist: []          # no cluster-scoped resources
+  namespaceResourceWhitelist:
+    - { group: "", kind: ServiceAccount }
+    - { group: "", kind: Secret }
+    - { group: "", kind: Service }
+    - { group: apps, kind: Deployment }
+    - { group: apps, kind: StatefulSet }
+    - { group: networking.k8s.io, kind: NetworkPolicy }
