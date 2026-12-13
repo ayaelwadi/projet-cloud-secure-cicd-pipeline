@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SecureNotes</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  <header>
+    <h1>SecureNotes</h1>
+    <p>Application de démonstration du pipeline DevSecOps</p>
+  </header>
+  <main>
+    <form id="new-note" autocomplete="off">
+      <input id="title" name="title" maxlength="120" placeholder="Titre" required>
+      <textarea id="body" name="body" maxlength="4000" rows="3" placeholder="Contenu"></textarea>
+      <button type="submit">Ajouter</button>
+    </form>
+    <input id="search" type="search" maxlength="100" placeholder="Rechercher…">
+    <ul id="notes"></ul>
+  </main>
+  <script src="/static/app.js"></script>
+</body>
+</html>

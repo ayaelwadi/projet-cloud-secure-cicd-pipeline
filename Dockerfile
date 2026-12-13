@@ -1,0 +1,37 @@
+# syntax=docker/dockerfile:1.7
+# Base images are pinned by digest (immutable); Dependabot proposes digest updates.
+# Alpine (musl): 0 CRITICAL/HIGH CVE vs 56 for python:3.12-slim at the time of choice (Trivy, 2026-12-12)
+ARG PYTHON_IMAGE=python:3.12-alpine@sha256:bc21b0346f531d55bcf3759f1f03df668fa0f0ba6bb1f5fa50f395f9dd680ea7
+
+# ---- build stage: install pinned, hash-verified dependencies into a venv ----
+FROM ${PYTHON_IMAGE} AS builder
+ENV PIP_NO_CACHE_DIR=1 PIP_DISABLE_PIP_VERSION_CHECK=1
+WORKDIR /build
+COPY app/requirements.txt .
+RUN python -m venv /opt/venv \
+ && /opt/venv/bin/pip install --require-hashes --no-deps -r requirements.txt \
+ && /opt/venv/bin/pip uninstall -y pip
+
+# ---- runtime stage: no build tools, non-root user, read-only friendly ----
+FROM ${PYTHON_IMAGE}
+LABEL org.opencontainers.image.source="https://github.com/zak-li/secure-cicd-pipeline" \
+      org.opencontainers.image.title="securenotes" \
+      org.opencontainers.image.licenses="MIT"
+# Non-root user; apk and pip are removed (no package manager at runtime) but its database
+# (/lib/apk/db) is kept so Trivy/Syft can still inventory OS packages for scans and the SBOM.
+RUN addgroup -S -g 10001 app \
+ && adduser -S -D -H -u 10001 -G app -h /app -s /sbin/nologin app \
+ && rm -f /sbin/apk \
+ && rm -rf /usr/local/lib/python3.12/site-packages/pip* /usr/local/bin/pip*
+COPY --from=builder /opt/venv /opt/venv
+WORKDIR /app
+COPY app/securenotes ./securenotes
+ENV PATH=/opt/venv/bin:$PATH \
+    PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1
+USER 10001:10001
+EXPOSE 8080
+HEALTHCHECK --interval=30s --timeout=3s --retries=3 \
+  CMD ["python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/healthz', timeout=2)"]
+CMD ["gunicorn", "--bind", "0.0.0.0:8080", "--workers", "2", "--worker-tmp-dir", "/tmp", \
+     "--access-logfile", "-", "--forwarded-allow-ips", "*", "securenotes.wsgi:app"]

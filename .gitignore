@@ -1,0 +1,23 @@
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+.ruff_cache/
+.coverage
+coverage.xml
+rendered/
+zap-out/
+*.sarif
+reports/
+# Terraform
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+crash.log
+# secrets: never commit
+.env
+*.pem
+*.key
+kubeconfig*
+tools/defectdojo/.env
