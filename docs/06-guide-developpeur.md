@@ -14,6 +14,17 @@ pip install --require-hashes --no-deps -r requirements-dev.txt
 pytest                                               # tests + couverture (>= 85 %)
 ```
 
+Signer ses commits (obligatoire sur `main`) avec une clé SSH dédiée :
+
+```bash
+ssh-keygen -t ed25519 -C "<email GitHub> (git signing)" -f ~/.ssh/id_ed25519_git_signing
+git config gpg.format ssh
+git config user.signingkey ~/.ssh/id_ed25519_git_signing.pub
+git config commit.gpgsign true
+gh auth refresh -s admin:ssh_signing_key
+gh ssh-key add ~/.ssh/id_ed25519_git_signing.pub --type signing --title "git signing"
+```
+
 Lancer l'application en local (SQLite en mémoire) :
 
 ```bash

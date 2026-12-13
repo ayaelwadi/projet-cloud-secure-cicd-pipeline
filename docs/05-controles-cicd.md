@@ -7,7 +7,7 @@ renvoie à sa preuve : fichier du dépôt, réglage GitHub (vérifiable avec `gh
 
 | Risque | Contrôles appliqués | Preuve |
 |---|---|---|
-| **CICD-SEC-1** Flow control insuffisant | Ruleset `main-protection` : PR obligatoire, 7 contrôles requis à jour (*strict*), historique linéaire, pas de force-push ni de suppression, fils de discussion résolus. Environnement `production` : relecteur requis, branche `main` seulement. Branche `env/production` append-only. | `gh api repos/zak-li/secure-cicd-pipeline/rulesets` ; `…/environments/production` |
+| **CICD-SEC-1** Flow control insuffisant | Ruleset `main-protection` : PR obligatoire, 7 contrôles requis à jour (*strict*), historique linéaire, **commits signés obligatoires** (`required_signatures`), pas de force-push ni de suppression, fils de discussion résolus. Environnement `production` : relecteur requis, branche `main` seulement. Branche `env/production` append-only. | `gh api repos/zak-li/secure-cicd-pipeline/rulesets` ; `…/environments/production` |
 | **CICD-SEC-2** IAM inadéquat | Un seul compte administrateur (projet individuel) ; jeton CI éphémère ; SA Kubernetes `ci-deployer` limité ; projet Argo CD restreint | `infra/terraform/ci-rbac.tf`, `deploy/argocd/templates/project.yaml` |
 | **CICD-SEC-3** Abus de la chaîne de dépendances | Dépendances Python **épinglées avec hash** (`--require-hashes`) ; images par **digest** ; Dependabot avec **délai de 7 jours** ; SCA Trivy | `app/requirements*.txt`, `Dockerfile`, `.github/dependabot.yml` |
 | **CICD-SEC-4** Poisoned Pipeline Execution | Pas de `pull_request_target` ; jobs auto-hébergés uniquement sur `push` vers `main` ; **approbation obligatoire** des workflows de PR de tout contributeur externe ; aucune donnée d'événement non fiable interpolée dans `run:` | `.github/workflows/devsecops.yml` ; `gh api …/actions/permissions/fork-pr-contributor-approval` |
@@ -40,6 +40,7 @@ gh api repos/$R/environments --jq '.environments[] | {name, protection_rules}'
 | Permissions par défaut du `GITHUB_TOKEN` | lecture ; ne peut pas approuver de PR |
 | Workflows de PR externes | approbation requise pour tout contributeur externe |
 | Fusion | *squash* uniquement, branche supprimée après fusion |
+| Commits signés | exigés sur `main` ; commits du développeur signés par clé SSH (`gpg.format ssh`, `commit.gpgsign true`), clé déclarée comme *signing key* sur le compte ; fusions signées par GitHub |
 
 ## 5.3 Runner auto-hébergé
 
@@ -68,6 +69,5 @@ can-i delete application/securenotes-production -n argocd  no
 | Écart | Raison | Évolution |
 |---|---|---|
 | Revue de PR à 0 approbation | Projet individuel : GitHub interdit d'approuver sa propre PR | 1 à 2 approbations + revue CODEOWNERS obligatoire en équipe |
-| Commits signés non exigés | Nécessite une clé de signature enregistrée sur le compte du développeur | Activer `required_signatures` dans le ruleset après `gh auth refresh -s admin:ssh_signing_key` et configuration de la signature SSH |
 | Runner persistant | RAM de la VM | Runners éphémères (un pod par job) |
 | SLSA Build L2 | Build et signature dans le même workflow | Reusable workflow isolé (L3) + vérification de provenance à l'admission |
