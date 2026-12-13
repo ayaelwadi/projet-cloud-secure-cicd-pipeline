@@ -1,0 +1,22 @@
+version: 2
+updates:
+  - package-ecosystem: pip
+    directory: /app
+    schedule: { interval: weekly, day: monday }
+    cooldown: { default-days: 7 }   # let the ecosystem detect compromised releases first
+    groups:
+      python-deps: { patterns: ["*"] }
+  - package-ecosystem: docker
+    directory: /
+    schedule: { interval: weekly }
+    cooldown: { default-days: 7 }
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: { interval: weekly }
+    cooldown: { default-days: 7 }
+    groups:
+      actions: { patterns: ["*"] }
+  - package-ecosystem: terraform
+    directory: /infra/terraform
+    schedule: { interval: monthly }
+    cooldown: { default-days: 7 }

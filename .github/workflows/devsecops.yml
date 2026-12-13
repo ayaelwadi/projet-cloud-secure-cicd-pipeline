@@ -1,0 +1,487 @@
+# DevSecOps pipeline for SecureNotes.
+#   PR  : secrets -> lint/tests -> SAST -> SCA -> IaC -> image build + scan (no push)
+#   main: same + push, SBOM, keyless signature -> staging (self-hosted, k3d) -> DAST
+#         -> quality gate -> manual approval -> GitOps promotion (Argo CD) -> production
+# Every third-party action is pinned to a full commit SHA (OWASP CICD-SEC-3 / SLSA).
+name: devsecops
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read            # least privilege by default; jobs elevate explicitly
+
+concurrency:
+  group: devsecops-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  IMAGE: ghcr.io/${{ github.repository }}
+  # Security policy (docs/04-politique-securite.md): what blocks a delivery
+  BLOCKING_SEVERITIES: CRITICAL,HIGH
+  PYTHON_VERSION: "3.12"
+  IS_RELEASE: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+
+jobs:
+  # ---------------------------------------------------------------- 1. secrets
+  secrets:
+    name: Secrets (Gitleaks)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0               # scan the whole history, not only the last commit
+          persist-credentials: false
+      # Gitleaks defaults to `git log --all`: with fetch-depth 0 that also scans every other
+      # remote branch, so one bad branch would block unrelated PRs. Scan exactly the history
+      # of the commit under test (every commit reachable from HEAD, i.e. the PR merge commit).
+      - name: Gitleaks (full history)
+        run: |
+          docker run --rm --user "$(id -u):$(id -g)" -v "$PWD:/repo" -w /repo ghcr.io/gitleaks/gitleaks:v8.30.1@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f \
+            git --log-opts="--full-history HEAD" --redact --no-banner --report-format sarif --report-path gitleaks.sarif --exit-code 1
+      - name: Upload SARIF
+        if: always() && hashFiles('gitleaks.sarif') != ''
+        uses: github/codeql-action/upload-sarif@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
+        with: { sarif_file: gitleaks.sarif, category: gitleaks }
+        continue-on-error: true        # fork PRs cannot write security events
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with: { name: report-gitleaks, path: gitleaks.sarif, retention-days: 30, if-no-files-found: ignore }
+    permissions:
+      contents: read
+      security-events: write
+
+  # ---------------------------------------------------------- 2. lint & tests
+  lint-test:
+    name: Lint & unit tests
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: app } }
+    services:
+      postgres:     # same engine and version as staging/production
+        image: postgres:17-alpine@sha256:69bacad2d537e24ac7f3e54cf875c3f0c2e8a985a40db3f63d27ab777748cd67
+        env:
+          POSTGRES_USER: test
+          POSTGRES_PASSWORD: test-only-password   # ephemeral CI container, not a secret
+          POSTGRES_DB: test
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U test" --health-interval 5s --health-timeout 3s --health-retries 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with: { python-version: "${{ env.PYTHON_VERSION }}" }
+      - name: Install (hash-verified)
+        run: |
+          pip install --require-hashes --no-deps -r requirements.txt
+          pip install --require-hashes --no-deps -r requirements-dev.txt
+      - name: Ruff (lint + format)
+        run: ruff check --output-format=github . && ruff format --check .
+      - name: Pytest on SQLite (coverage >= 85 %)
+        run: pytest
+      - name: Pytest on PostgreSQL 17
+        env:
+          TEST_DATABASE_URL: postgresql+psycopg://test:test-only-password@127.0.0.1:5432/test
+        run: pytest --no-cov -p no:cacheprovider
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with: { name: coverage, path: app/coverage.xml, retention-days: 14 }
+
+  # ------------------------------------------------------------------ 3. SAST
+  sast:
+    name: SAST (Semgrep)
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      security-events: write
+    container:
+      image: semgrep/semgrep:1.189.0@sha256:2408c330d17e5454690bb878ecbe48161ca20dca131c763128f0dc4b01e27d40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - name: Semgrep scan (report everything)
+        run: |
+          semgrep scan --metrics=off \
+            --config p/python --config p/flask --config p/owasp-top-ten \
+            --config p/secrets --config p/dockerfile --config security/semgrep/ \
+            --sarif-output=semgrep.sarif --json-output=semgrep.json
+      - name: Gate (ERROR severity blocks)
+        run: |
+          python3 - <<'PY'
+          import json, sys
+          res = json.load(open("semgrep.json"))["results"]
+          blocking = [r for r in res if r["extra"]["severity"] == "ERROR"]
+          for r in res:
+              lvl = "error" if r in blocking else "warning"
+              print(f"::{lvl} file={r['path']},line={r['start']['line']}::{r['check_id']}: {r['extra']['message'][:200]}")
+          print(f"{len(res)} findings, {len(blocking)} blocking")
+          sys.exit(1 if blocking else 0)
+          PY
+      - uses: github/codeql-action/upload-sarif@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
+        if: always() && hashFiles('semgrep.sarif') != ''
+        with: { sarif_file: semgrep.sarif, category: semgrep }
+        continue-on-error: true
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with: { name: report-semgrep, path: "semgrep.json\nsemgrep.sarif", retention-days: 30 }
+
+  # ------------------------------------------------------------------- 4. SCA
+  sca:
+    name: SCA (Trivy fs)
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      security-events: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - name: Dependencies - SARIF for GitHub Security (all severities)
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          scan-type: fs
+          scan-ref: app
+          scanners: vuln
+          format: sarif
+          output: trivy-fs.sarif
+          trivyignores: security/trivy-ignore.yaml
+      - name: Dependencies - gate (blocking severities, fix available)
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          scan-type: fs
+          scan-ref: app
+          scanners: vuln
+          severity: ${{ env.BLOCKING_SEVERITIES }}
+          ignore-unfixed: true
+          exit-code: "1"
+          format: json
+          output: trivy-fs.json
+          trivyignores: security/trivy-ignore.yaml
+          skip-setup-trivy: true
+      - uses: github/codeql-action/upload-sarif@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
+        if: always() && hashFiles('trivy-fs.sarif') != ''
+        with: { sarif_file: trivy-fs.sarif, category: trivy-fs }
+        continue-on-error: true
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with: { name: report-trivy-fs, path: "trivy-fs.json\ntrivy-fs.sarif", retention-days: 30 }
+
+  # ------------------------------------------------------------------- 5. IaC
+  iac:
+    name: IaC & Dockerfile (Checkov, Hadolint)
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      security-events: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - name: Hadolint (Dockerfile best practices)
+        uses: hadolint/hadolint-action@06be81baf89a55ffd0e24b8f04a4185738dd3387 # v3.5.0
+        with: { dockerfile: Dockerfile, failure-threshold: warning }
+      # Checkov skips its USER check (CKV_DOCKER_3) when FROM uses an ARG, and Hadolint has
+      # no "missing USER" rule: Trivy DS-0002 is what blocks an image that would run as root.
+      - name: Dockerfile misconfigurations - gate (Trivy config, non-root USER)
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          scan-type: config
+          scan-ref: Dockerfile
+          severity: ${{ env.BLOCKING_SEVERITIES }}
+          exit-code: "1"
+          format: table
+      - uses: azure/setup-helm@2f5e7bc67f1f9972ab16657bb795f36d8f04de0e # v5.1.0
+      - name: Render Helm chart (what is actually deployed)
+        run: |
+          mkdir -p rendered
+          helm lint deploy/helm/securenotes --set image.digest=sha256:0000000000000000000000000000000000000000000000000000000000000000
+          helm template sn deploy/helm/securenotes --namespace production -f deploy/helm/securenotes/values-prod.yaml \
+            --set image.digest=sha256:0000000000000000000000000000000000000000000000000000000000000000 \
+            > rendered/securenotes.yaml
+      - name: Checkov (Terraform, Kubernetes manifests, Dockerfile)
+        run: |
+          docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp -v "$PWD:/repo" -w /repo \
+            bridgecrew/checkov:3.4.14@sha256:3f1d4443b31f76a125764803a786f1370a0fe84627d531e8890b7b5d35f73511 \
+            --config-file security/checkov.yaml -o cli -o sarif --output-file-path console,checkov.sarif
+      - uses: github/codeql-action/upload-sarif@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
+        if: always() && hashFiles('checkov.sarif') != ''
+        with: { sarif_file: checkov.sarif, category: checkov }
+        continue-on-error: true
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with: { name: report-checkov, path: checkov.sarif, retention-days: 30, if-no-files-found: ignore }
+
+  # ------------------------------------------- 6. image: build, scan, SBOM, sign
+  image:
+    name: Image (build, scan, SBOM, sign)
+    needs: [secrets, lint-test, sast, sca, iac]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write          # push to GHCR
+      id-token: write          # OIDC token for keyless Sigstore signing (no static key)
+      security-events: write
+    outputs:
+      digest: ${{ steps.build.outputs.digest }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - name: Build (local, not pushed yet)
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          load: true
+          tags: securenotes:scan
+          provenance: false
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+      - name: Image scan - SARIF (all severities)
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: securenotes:scan
+          format: sarif
+          output: trivy-image.sarif
+          trivyignores: security/trivy-ignore.yaml
+      - name: Image scan - gate
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: securenotes:scan
+          severity: ${{ env.BLOCKING_SEVERITIES }}
+          ignore-unfixed: true
+          exit-code: "1"
+          format: json
+          output: trivy-image.json
+          trivyignores: security/trivy-ignore.yaml
+          skip-setup-trivy: true
+      - name: Licence gate (forbidden licences block, OS + Python packages)
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: securenotes:scan
+          scanners: license
+          severity: CRITICAL
+          exit-code: "1"
+          trivy-config: security/trivy-license.yaml
+          format: table
+          skip-setup-trivy: true
+      - uses: github/codeql-action/upload-sarif@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
+        if: always() && hashFiles('trivy-image.sarif') != ''
+        with: { sarif_file: trivy-image.sarif, category: trivy-image }
+        continue-on-error: true
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with: { name: report-trivy-image, path: "trivy-image.json\ntrivy-image.sarif", retention-days: 30 }
+
+      # ---- release only (main): push, SBOM, sign, attest ----
+      - name: Log in to GHCR
+        if: env.IS_RELEASE == 'true'
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Push
+        id: build
+        if: env.IS_RELEASE == 'true'
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          push: true
+          tags: |
+            ${{ env.IMAGE }}:${{ github.sha }}
+            ${{ env.IMAGE }}:main
+          provenance: mode=max      # SLSA provenance attestation
+          cache-from: type=gha
+      - name: SBOM (Syft, CycloneDX)
+        if: env.IS_RELEASE == 'true'
+        uses: anchore/sbom-action@dfcb83b97731532d72be422cbc51ee64adb6fd56 # v0.24.4
+        with:
+          image: ${{ env.IMAGE }}@${{ steps.build.outputs.digest }}
+          format: cyclonedx-json
+          output-file: sbom.cdx.json
+          upload-artifact: false
+      - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+        if: env.IS_RELEASE == 'true'
+      - name: Sign image + attest SBOM (keyless, Sigstore)
+        if: env.IS_RELEASE == 'true'
+        env:
+          REF: ${{ env.IMAGE }}@${{ steps.build.outputs.digest }}
+        run: |
+          cosign sign --yes "$REF"
+          cosign attest --yes --type cyclonedx --predicate sbom.cdx.json "$REF"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: env.IS_RELEASE == 'true'
+        with: { name: sbom, path: sbom.cdx.json, retention-days: 90 }
+
+  # ------------------------------------- 7. staging deploy (self-hosted, k3d)
+  deploy-staging:
+    name: Deploy staging
+    needs: image
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: [self-hosted, linux, vm-k3d]    # never used by pull_request events
+    environment:
+      name: staging
+      url: http://10.10.100.135:30080
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - name: Verify signature before deploying
+        env:
+          REF: ${{ env.IMAGE }}@${{ needs.image.outputs.digest }}
+          IDENTITY: https://github.com/${{ github.repository }}/.github/workflows/devsecops.yml@refs/heads/main
+        run: |
+          cosign verify "$REF" \
+            --certificate-oidc-issuer https://token.actions.githubusercontent.com \
+            --certificate-identity "$IDENTITY" > /dev/null
+          echo "signature OK: $REF"
+      - name: Helm upgrade (atomic, rollback on failure)
+        env:
+          DIGEST: ${{ needs.image.outputs.digest }}
+        run: |
+          helm upgrade --install securenotes deploy/helm/securenotes \
+            --namespace staging -f deploy/helm/securenotes/values-staging.yaml \
+            --set image.digest="$DIGEST" \
+            --atomic --wait --timeout 5m
+      - name: Smoke test
+        run: |
+          for i in $(seq 1 20); do curl -fsS http://127.0.0.1:30080/readyz && exit 0; sleep 3; done; exit 1
+
+  # ---------------------------------------------------- 8. DAST (OWASP ZAP)
+  dast:
+    name: DAST (OWASP ZAP)
+    needs: deploy-staging
+    runs-on: [self-hosted, linux, vm-k3d]
+    timeout-minutes: 50
+    env:
+      ZAP: ghcr.io/zaproxy/zaproxy@sha256:d0fa70b1d435b883ed66ab97f8b50a5406dc75e9fbaeef80a8884293c8f9437c
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      # Separate step: a cold pull of the ~1.6 GB image on a slow link must not eat the scan's
+      # time budget, and a pull failure must be reported as such, not as a scan timeout.
+      - name: Pull ZAP image (pinned digest, cached on the runner)
+        timeout-minutes: 25
+        run: docker image inspect "$ZAP" >/dev/null 2>&1 || docker pull -q "$ZAP"
+      # The active scan is bounded inside ZAP (12 min overall, 3 min per rule) so that a slow lab VM
+      # yields a complete report instead of a killed step; the step timeout is only a safety net.
+      - name: ZAP baseline (passive) + API scan (active, OpenAPI)
+        timeout-minutes: 25
+        run: |
+          mkdir -p zap-out && chmod 777 zap-out
+          cp security/zap/rules.tsv security/zap/openapi.yaml zap-out/
+          set +e
+          docker run --rm --network host -v "$PWD/zap-out:/zap/wrk:rw" "$ZAP" \
+            zap-baseline.py -t http://127.0.0.1:30080 -c rules.tsv -I \
+            -J baseline.json -r baseline.html -x baseline.xml
+          rc_base=$?
+          docker run --rm --network host -v "$PWD/zap-out:/zap/wrk:rw" "$ZAP" \
+            zap-api-scan.py -t openapi.yaml -f openapi -O http://127.0.0.1:30080 -c rules.tsv -I \
+            -z "-config scanner.maxScanDurationInMins=12 -config scanner.maxRuleDurationInMins=3" \
+            -J api.json -r api.html -x api.xml
+          rc_api=$?
+          set -e
+          # with -I: 0 = no FAIL rule hit, 1 = FAIL rule hit, 3 = scan error
+          echo "baseline rc=$rc_base, api rc=$rc_api"
+          [ "$rc_base" -eq 0 ] && [ "$rc_api" -eq 0 ] || { echo "::error::ZAP found blocking issues"; exit 1; }
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with: { name: report-zap, path: "zap-out/*.json\nzap-out/*.html\nzap-out/*.xml", retention-days: 30 }
+
+  # ------------------------------------------------------ 9. quality gate
+  quality-gate:
+    name: Quality gate
+    needs: [secrets, lint-test, sast, sca, iac, image, deploy-staging, dast]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Evaluate
+        env:
+          RESULTS: ${{ toJson(needs) }}
+          TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          {
+            echo "## Quality gate"
+            echo "| Control | Result |"
+            echo "|---|---|"
+            echo "$RESULTS" | jq -r 'to_entries[] | "| \(.key) | \(.value.result) |"'
+          } >> "$GITHUB_STEP_SUMMARY"
+          # skipped is acceptable only for release-only jobs on pull requests
+          failed=$(echo "$RESULTS" | jq -r '[to_entries[] | select(.value.result=="failure" or .value.result=="cancelled") | .key] | join(", ")')
+          if [ -n "$failed" ]; then
+            echo "::error::Delivery blocked by: $failed"
+            if [ -n "$TELEGRAM_TOKEN" ]; then
+              curl -fsS -o /dev/null "https://api.telegram.org/bot${TELEGRAM_TOKEN}/sendMessage" \
+                --data-urlencode chat_id="$TELEGRAM_CHAT_ID" \
+                --data-urlencode text="❌ ${GITHUB_REPOSITORY}@${GITHUB_SHA::7} bloqué par : $failed — $RUN_URL" || true
+            fi
+            exit 1
+          fi
+          echo "All controls passed ✅" >> "$GITHUB_STEP_SUMMARY"
+
+  # ------------------------------------- 10. production: GitOps promotion
+  # Pull-based: the pipeline never touches the production cluster. After the quality gate and a
+  # manual approval (protected "production" environment), it appends a commit to the
+  # env/production branch (tested chart + signed digest); Argo CD in the cluster syncs it.
+  promote-production:
+    name: Promote to production (GitOps)
+    needs: [image, quality-gate]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.quality-gate.result == 'success'
+    runs-on: ubuntu-latest
+    environment:
+      name: production            # protected: required reviewer
+      url: http://10.10.100.135:30081
+    permissions:
+      contents: write             # push to env/production only (branch is append-only, see ruleset)
+    outputs:
+      revision: ${{ steps.push.outputs.revision }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { fetch-depth: 0 }   # credentials kept on purpose: this job pushes the promotion commit
+      - name: Commit desired state on env/production
+        id: push
+        env:
+          DIGEST: ${{ needs.image.outputs.digest }}
+        run: |
+          git config user.name  "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if git ls-remote --exit-code --heads origin env/production >/dev/null; then
+            git fetch origin env/production
+            git switch -c promote origin/env/production
+            git read-tree -u --reset "$GITHUB_SHA"   # exact tested tree from main (adds + deletions)
+          else
+            git switch -c promote "$GITHUB_SHA"      # first promotion creates the branch
+          fi
+          printf '# Promoted by %s (run %s)\nimage:\n  digest: "%s"\n' \
+            "$GITHUB_SHA" "$GITHUB_RUN_ID" "$DIGEST" > deploy/envs/production.yaml
+          git add -A
+          git commit -m "promote: ${GITHUB_SHA::7} -> production (${DIGEST:7:12})"
+          git push origin HEAD:env/production       # fast-forward only, never forced
+          echo "revision=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
+  verify-production:
+    name: Verify production (Argo CD sync)
+    needs: promote-production
+    runs-on: [self-hosted, linux, vm-k3d]
+    timeout-minutes: 15
+    steps:
+      - name: Wait until Argo CD has synced the promoted revision and is Healthy
+        env:
+          REVISION: ${{ needs.promote-production.outputs.revision }}
+        run: |
+          kubectl -n argocd annotate application securenotes-production argocd.argoproj.io/refresh=normal --overwrite
+          for i in $(seq 1 60); do
+            st=$(kubectl -n argocd get application securenotes-production \
+                 -o jsonpath='{.status.sync.revision} {.status.sync.status} {.status.health.status}')
+            echo "$st"
+            [ "$st" = "$REVISION Synced Healthy" ] && break
+            sleep 10
+          done
+          [ "$st" = "$REVISION Synced Healthy" ] || { echo "::error::Argo CD did not converge"; exit 1; }
+      - name: Smoke test
+        run: |
+          for i in $(seq 1 20); do curl -fsS http://127.0.0.1:30081/readyz && exit 0; sleep 3; done; exit 1

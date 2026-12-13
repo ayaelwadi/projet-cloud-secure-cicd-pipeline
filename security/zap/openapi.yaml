@@ -1,0 +1,39 @@
+openapi: 3.0.3
+info:
+  title: SecureNotes API
+  version: 1.0.0
+servers:
+  - url: http://127.0.0.1:30080
+paths:
+  /healthz:
+    get:
+      responses: { "200": { description: alive } }
+  /readyz:
+    get:
+      responses: { "200": { description: ready }, "503": { description: database unavailable } }
+  /api/notes:
+    get:
+      parameters:
+        - { name: q, in: query, required: false, schema: { type: string, maxLength: 100 }, example: hello }
+      responses: { "200": { description: list of notes } }
+    post:
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [title]
+              properties:
+                title: { type: string, maxLength: 120, example: "Note" }
+                body: { type: string, maxLength: 4000, example: "Contenu" }
+      responses: { "201": { description: created }, "400": { description: invalid input } }
+  /api/notes/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: integer }, example: 1 }
+    get:
+      responses: { "200": { description: note }, "404": { description: not found } }
+    delete:
+      parameters:
+        - { name: X-API-Key, in: header, required: true, schema: { type: string }, example: invalid }
+      responses: { "204": { description: deleted }, "401": { description: unauthorized } }

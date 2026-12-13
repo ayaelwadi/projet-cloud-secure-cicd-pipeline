@@ -1,0 +1,20 @@
+# Licence policy (docs/04-politique-securite.md, "Licences").
+#   forbidden  -> CRITICAL -> blocks the pipeline
+#   restricted -> HIGH     -> reported, reviewed (copyleft: GPL/LGPL allowed when unmodified / dynamically linked)
+license:
+  forbidden:
+    - AGPL-1.0
+    - AGPL-1.0-only
+    - AGPL-1.0-or-later
+    - AGPL-3.0
+    - AGPL-3.0-only
+    - AGPL-3.0-or-later
+    - SSPL-1.0
+    - BUSL-1.1
+    - Commons-Clause
+    - CC-BY-NC-1.0
+    - CC-BY-NC-2.0
+    - CC-BY-NC-2.5
+    - CC-BY-NC-3.0
+    - CC-BY-NC-4.0
+    - CC-BY-NC-SA-4.0

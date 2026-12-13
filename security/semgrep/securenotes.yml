@@ -1,0 +1,52 @@
+# Project-specific Semgrep rules (complement the public rulesets).
+rules:
+  - id: sqlalchemy-text-with-formatting
+    message: >-
+      SQL built with string formatting passed to sqlalchemy.text(): SQL injection risk.
+      Use bound parameters, e.g. text("... WHERE id = :id").bindparams(id=...).
+    severity: ERROR
+    languages: [python]
+    metadata: { cwe: "CWE-89", owasp: "A03:2021 Injection" }
+    pattern-either:
+      - pattern: sqlalchemy.text(f"...")
+      - pattern: sqlalchemy.text("..." % $X)
+      - pattern: sqlalchemy.text("...".format(...))
+      - pattern: sqlalchemy.text("..." + $X)
+      - pattern: $CONN.exec_driver_sql(f"...")
+
+  - id: non-constant-time-token-compare
+    message: Secrets/tokens must be compared with hmac.compare_digest (timing attack).
+    severity: ERROR
+    languages: [python]
+    metadata: { cwe: "CWE-208" }
+    patterns:
+      - pattern-either:
+          - pattern: $A == current_app.config["API_TOKEN"]
+          - pattern: current_app.config["API_TOKEN"] == $A
+          - pattern: $A == $APP.config.get("API_TOKEN", ...)
+          - pattern: $APP.config.get("API_TOKEN", ...) == $A
+
+  - id: flask-debug-enabled
+    message: Flask debug mode exposes the Werkzeug debugger (remote code execution).
+    severity: ERROR
+    languages: [python]
+    metadata: { cwe: "CWE-489" }
+    pattern-either:
+      - pattern: $APP.run(..., debug=True, ...)
+      - pattern: $APP.config["DEBUG"] = True
+
+  - id: hardcoded-credential-assignment
+    message: Credential-like variable assigned a string literal; load it from a mounted secret instead.
+    severity: ERROR
+    languages: [python]
+    metadata: { cwe: "CWE-798" }
+    patterns:
+      - pattern: $NAME = "$VALUE"
+      - metavariable-regex:
+          metavariable: $NAME
+          regex: (?i).*(password|passwd|secret|api_?key|token).*
+      - metavariable-regex:
+          metavariable: $VALUE
+          regex: .{8,}
+    paths:
+      exclude: ["tests/"]

@@ -1,0 +1,26 @@
+# Developer-side guardrails (shift left): run `pre-commit install` once after cloning.
+# Hooks are pinned to tags; `pre-commit autoupdate` + review to bump them.
+repos:
+  - repo: https://github.com/gitleaks/gitleaks
+    rev: v8.30.1
+    hooks:
+      - id: gitleaks
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: v0.17.7
+    hooks:
+      - id: ruff
+        args: [--fix]
+      - id: ruff-format
+  - repo: https://github.com/hadolint/hadolint
+    rev: v2.16.1
+    hooks:
+      - id: hadolint-docker
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v6.0.0
+    hooks:
+      - id: check-yaml
+        exclude: ^deploy/(helm|policies)/.*/templates/
+      - id: check-added-large-files
+      - id: detect-private-key
+      - id: end-of-file-fixer
+      - id: trailing-whitespace

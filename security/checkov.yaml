@@ -1,0 +1,16 @@
+# Checkov configuration. Every skip below is a documented, reviewed exception
+# (see docs/04-politique-securite.md, section "Exceptions"). Review date: 2026-12-12.
+directory:
+  - infra/terraform
+  - rendered               # Helm chart rendered by the pipeline (helm template)
+file:
+  - Dockerfile
+framework:
+  - terraform
+  - kubernetes
+  - dockerfile
+compact: true
+quiet: true
+soft-fail: false
+# Exceptions are declared next to the resource (checkov.io/skipN annotations / #checkov:skip comments)
+# so that they are reviewed with the code they concern. See docs/04-politique-securite.md.
