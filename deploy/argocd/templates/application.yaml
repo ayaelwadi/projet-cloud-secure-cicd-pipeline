@@ -1,17 +1,17 @@
 apiVersion: argoproj.io/v1alpha1
 kind: Application
 metadata:
-  name: securenotes-production
+  name: taskflow-production
   namespace: {{ .Release.Namespace }}
   finalizers: [resources-finalizer.argocd.argoproj.io]
 spec:
-  project: securenotes
+  project: taskflow
   source:
     repoURL: {{ .Values.repoURL | quote }}
     targetRevision: {{ .Values.targetRevision | quote }}
-    path: deploy/helm/securenotes
+    path: deploy/helm/taskflow
     helm:
-      releaseName: securenotes
+      releaseName: taskflow
       valueFiles:
         - values-prod.yaml
         - ../../envs/production.yaml      # image digest promoted by the pipeline
@@ -32,5 +32,5 @@ spec:
   ignoreDifferences:
     - group: ""
       kind: Secret
-      name: securenotes-secrets
+      name: taskflow-secrets
       jsonPointers: [/data]

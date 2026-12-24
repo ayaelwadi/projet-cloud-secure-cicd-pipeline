@@ -11,27 +11,33 @@ python3 - <<'PY'
 from pathlib import Path
 
 # 1) SQL injection: f-string SQL in sqlalchemy.text()
-p = Path("app/securenotes/db.py")
+p = Path("app/taskflow/db.py")
 s = p.read_text()
+SIG = (
+    "def list_tasks(\n"
+    "    status: str | None = None, priority: str | None = None, query: str | None = None, limit: int = 200\n"
+    ") -> list[dict]:"
+)
+assert SIG in s, "list_tasks signature not found"
 s = s.replace(
-    "def list_notes(query: str | None = None, limit: int = 50) -> list[dict]:",
+    SIG,
     '''def search_raw(query: str) -> list[dict]:
     import sqlalchemy
 
     with engine().connect() as conn:
-        rows = conn.execute(sqlalchemy.text(f"SELECT * FROM notes WHERE title LIKE '%{query}%'"))
+        rows = conn.execute(sqlalchemy.text(f"SELECT * FROM tasks WHERE title LIKE '%{query}%'"))
         return [_row(r) for r in rows]
 
 
-def list_notes(query: str | None = None, limit: int = 50) -> list[dict]:''',
+''' + SIG,
 )
 p.write_text(s)
 
 # 2) hard-coded credential: a random value generated now (no secret-like literal is stored in this repo)
 import secrets
-p = Path("app/securenotes/routes.py")
+p = Path("app/taskflow/routes.py")
 s = p.read_text()
-s = s.replace("ID_MAX = 2**31 - 1", f'ID_MAX = 2**31 - 1\nADMIN_API_KEY = "sn_live_{secrets.token_hex(16)}"')
+s = s.replace("ID_MAX = 2**31 - 1", f'ID_MAX = 2**31 - 1\nADMIN_API_KEY = "tf_live_{secrets.token_hex(16)}"')
 p.write_text(s)
 
 # 3) vulnerable dependency (HIGH CVEs with fixes available), hash-pinned like the others

@@ -48,7 +48,7 @@ resource "kubernetes_role_v1" "ci_argocd_observer" {
   rule {
     api_groups     = ["argoproj.io"]
     resources      = ["applications"]
-    resource_names = ["securenotes-production"]
+    resource_names = ["taskflow-production"]
     verbs          = ["get", "patch"] # patch = refresh annotation only (sync source stays Git)
   }
 }

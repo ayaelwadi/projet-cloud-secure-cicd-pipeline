@@ -1,7 +1,8 @@
 openapi: 3.0.3
 info:
-  title: SecureNotes API
-  version: 1.0.0
+  title: TaskFlow API
+  version: 2.0.0
+  description: Kanban task board (Flask + PostgreSQL) used as the demo application of the DevSecOps pipeline.
 servers:
   - url: http://127.0.0.1:30080
 paths:
@@ -11,11 +12,16 @@ paths:
   /readyz:
     get:
       responses: { "200": { description: ready }, "503": { description: database unavailable } }
-  /api/notes:
+  /api/stats:
+    get:
+      responses: { "200": { description: "counters per status, total and overdue" } }
+  /api/tasks:
     get:
       parameters:
-        - { name: q, in: query, required: false, schema: { type: string, maxLength: 100 }, example: hello }
-      responses: { "200": { description: list of notes } }
+        - { name: q, in: query, required: false, schema: { type: string, maxLength: 100 }, example: rapport }
+        - { name: status, in: query, required: false, schema: { type: string, enum: [todo, in_progress, done] }, example: todo }
+        - { name: priority, in: query, required: false, schema: { type: string, enum: [low, medium, high] }, example: high }
+      responses: { "200": { description: list of tasks }, "400": { description: invalid filter } }
     post:
       requestBody:
         required: true
@@ -25,15 +31,33 @@ paths:
               type: object
               required: [title]
               properties:
-                title: { type: string, maxLength: 120, example: "Note" }
-                body: { type: string, maxLength: 4000, example: "Contenu" }
+                title: { type: string, maxLength: 120, example: "Préparer la soutenance" }
+                description: { type: string, maxLength: 2000, example: "Slides + démo live" }
+                status: { type: string, enum: [todo, in_progress, done], example: todo }
+                priority: { type: string, enum: [low, medium, high], example: high }
+                due_date: { type: string, format: date, nullable: true, example: "2026-12-30" }
       responses: { "201": { description: created }, "400": { description: invalid input } }
-  /api/notes/{id}:
+  /api/tasks/{id}:
     parameters:
-      - { name: id, in: path, required: true, schema: { type: integer }, example: 1 }
+      - { name: id, in: path, required: true, schema: { type: integer, minimum: 1, maximum: 2147483647 }, example: 1 }
     get:
-      responses: { "200": { description: note }, "404": { description: not found } }
+      responses: { "200": { description: task }, "404": { description: not found } }
+    patch:
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              minProperties: 1
+              properties:
+                title: { type: string, maxLength: 120, example: "Préparer la soutenance" }
+                description: { type: string, maxLength: 2000, example: "Répéter la démo" }
+                status: { type: string, enum: [todo, in_progress, done], example: in_progress }
+                priority: { type: string, enum: [low, medium, high], example: medium }
+                due_date: { type: string, format: date, nullable: true, example: "2026-12-31" }
+      responses: { "200": { description: updated }, "400": { description: invalid input }, "404": { description: not found } }
     delete:
       parameters:
         - { name: X-API-Key, in: header, required: true, schema: { type: string }, example: invalid }
-      responses: { "204": { description: deleted }, "401": { description: unauthorized } }
+      responses: { "204": { description: deleted }, "401": { description: unauthorized }, "404": { description: not found } }

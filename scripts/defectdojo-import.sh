@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Imports the security reports of a pipeline run into DefectDojo (reimport = dedup + auto-close fixed findings).
-# Usage: DD_URL=http://10.10.100.135:8080 DD_PASSWORD=... ./scripts/defectdojo-import.sh <run-id> [repo]
+# Usage: DD_URL=http://192.168.17.136:8080 DD_PASSWORD=... ./scripts/defectdojo-import.sh <run-id> [repo]
 #   Offline (reports already downloaded with `gh run download <run-id> -p 'report-*' -D <dir>`):
 #   REPORTS_DIR=<dir> BRANCH=<branch> SHA=<sha> DATE=YYYY-MM-DD ./scripts/defectdojo-import.sh <run-id>
 # Needs: curl, python3 (JSON), and gh (authenticated, read access) unless REPORTS_DIR is set.
@@ -33,7 +33,7 @@ import() {   # <file> <scan_type> <test_title>
   curl -fsS -o /dev/null -X POST "$DD_URL/api/v2/reimport-scan/" \
     -H "Authorization: Token $TOKEN" \
     -F "file=@$1" -F "scan_type=$2" -F "test_title=$3" \
-    -F "product_type_name=Web applications" -F "product_name=SecureNotes" \
+    -F "product_type_name=Web applications" -F "product_name=TaskFlow" \
     -F "engagement_name=CI/CD $BRANCH" -F "auto_create_context=true" \
     -F "deduplication_on_engagement=true" -F "close_old_findings=true" \
     -F "scan_date=$DATE" -F "commit_hash=$SHA" -F "branch_tag=$BRANCH" \

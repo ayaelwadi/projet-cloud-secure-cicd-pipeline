@@ -2,31 +2,31 @@
 apiVersion: v1
 kind: ServiceAccount
 metadata:
-  name: {{ include "sn.name" . }}-app
+  name: {{ include "taskflow.name" . }}-app
   namespace: {{ .Release.Namespace }}
-  labels: {{- include "sn.labels" . | nindent 4 }}
+  labels: {{- include "taskflow.labels" . | nindent 4 }}
 automountServiceAccountToken: false
 ---
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: {{ include "sn.name" . }}-app
+  name: {{ include "taskflow.name" . }}-app
   namespace: {{ .Release.Namespace }}
-  labels: {{- include "sn.labels" . | nindent 4 }}
-    app.kubernetes.io/name: securenotes-app
+  labels: {{- include "taskflow.labels" . | nindent 4 }}
+    app.kubernetes.io/name: taskflow-app
 spec:
   replicas: {{ .Values.replicaCount }}
   revisionHistoryLimit: 3
   selector:
     matchLabels:
       app.kubernetes.io/instance: {{ .Release.Name }}
-      app.kubernetes.io/name: securenotes-app
+      app.kubernetes.io/name: taskflow-app
   template:
     metadata:
-      labels: {{- include "sn.labels" . | nindent 8 }}
-        app.kubernetes.io/name: securenotes-app
+      labels: {{- include "taskflow.labels" . | nindent 8 }}
+        app.kubernetes.io/name: taskflow-app
     spec:
-      serviceAccountName: {{ include "sn.name" . }}-app
+      serviceAccountName: {{ include "taskflow.name" . }}-app
       automountServiceAccountToken: false
       securityContext:
         runAsNonRoot: true
@@ -44,12 +44,12 @@ spec:
               containerPort: 8080
           env:
             - name: DB_HOST
-              value: {{ include "sn.name" . }}-db
+              value: {{ include "taskflow.name" . }}-db
             - name: DB_PASSWORD_FILE
-              value: /run/secrets/securenotes/db-password
+              value: /run/secrets/taskflow/db-password
             - name: API_TOKEN_FILE
-              value: /run/secrets/securenotes/api-token
-          securityContext: {{- include "sn.containerSecurity" . | nindent 12 }}
+              value: /run/secrets/taskflow/api-token
+          securityContext: {{- include "taskflow.containerSecurity" . | nindent 12 }}
           resources: {{- toYaml .Values.resources | nindent 12 }}
           # timeouts sized for a loaded lab VM (2 vCPU, active DAST scan): avoid false restarts
           startupProbe:
@@ -70,27 +70,27 @@ spec:
             - name: tmp
               mountPath: /tmp
             - name: secrets
-              mountPath: /run/secrets/securenotes
+              mountPath: /run/secrets/taskflow
               readOnly: true
       volumes:
         - name: tmp
           emptyDir: { medium: Memory, sizeLimit: 16Mi }
         - name: secrets
           secret:
-            secretName: {{ include "sn.name" . }}-secrets
+            secretName: {{ include "taskflow.name" . }}-secrets
             defaultMode: 0440
 ---
 apiVersion: v1
 kind: Service
 metadata:
-  name: {{ include "sn.name" . }}-app
+  name: {{ include "taskflow.name" . }}-app
   namespace: {{ .Release.Namespace }}
-  labels: {{- include "sn.labels" . | nindent 4 }}
+  labels: {{- include "taskflow.labels" . | nindent 4 }}
 spec:
   type: {{ .Values.service.type }}
   selector:
     app.kubernetes.io/instance: {{ .Release.Name }}
-    app.kubernetes.io/name: securenotes-app
+    app.kubernetes.io/name: taskflow-app
   ports:
     - name: http
       port: {{ .Values.service.port }}

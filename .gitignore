@@ -21,3 +21,5 @@ crash.log
 *.key
 kubeconfig*
 tools/defectdojo/.env
+# Claude Code local settings (personal)
+.claude/settings.local.json
