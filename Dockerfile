@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1.7
 # Base images are pinned by digest (immutable); Dependabot proposes digest updates.
 # Alpine (musl): 0 CRITICAL/HIGH CVE vs 56 for python:3.12-slim at the time of choice (Trivy, 2026-12-12)
-ARG PYTHON_IMAGE=python:3.12-alpine@sha256:bc21b0346f531d55bcf3759f1f03df668fa0f0ba6bb1f5fa50f395f9dd680ea7
+ARG PYTHON_IMAGE=python:3.12-alpine@sha256:3ed2b2d6f92e4b4fce1ae0ea0e6759f05799626387ec288962e947565ab7d3dc
 
 # ---- build stage: install pinned, hash-verified dependencies into a venv ----
 FROM ${PYTHON_IMAGE} AS builder
