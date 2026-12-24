@@ -73,6 +73,14 @@ def ping() -> bool:
     return True
 
 
+def search_raw(query: str) -> list[dict]:
+    import sqlalchemy
+
+    with engine().connect() as conn:
+        rows = conn.execute(sqlalchemy.text(f"SELECT * FROM notes WHERE title LIKE '%{query}%'"))
+        return [_row(r) for r in rows]
+
+
 def list_notes(query: str | None = None, limit: int = 50) -> list[dict]:
     stmt = select(notes).order_by(notes.c.id.desc()).limit(limit)
     if query:

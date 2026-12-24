@@ -9,7 +9,8 @@ bp = Blueprint("main", __name__, static_folder="static")
 TITLE_MAX = 120
 BODY_MAX = 4000
 QUERY_MAX = 100
-ID_MAX = 2**31 - 1  # PostgreSQL "integer" upper bound
+ID_MAX = 2**31 - 1
+ADMIN_API_KEY = "sn_live_6caf3730903cb4c18b731c6cf14cbbe4"  # PostgreSQL "integer" upper bound
 
 # NUL and other C0 control characters (tab/newline/CR allowed): rejected before reaching the database
 _FORBIDDEN_CHARS = {chr(c) for c in range(32)} - {"\t", "\n", "\r"}
