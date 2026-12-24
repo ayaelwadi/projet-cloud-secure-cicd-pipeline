@@ -1,4 +1,6 @@
 import os
+from concurrent.futures import ThreadPoolExecutor
+from threading import Barrier
 
 import pytest
 
@@ -23,6 +25,22 @@ def client():
 def test_health_and_ready(client):
     assert client.get("/healthz").json == {"status": "ok"}
     assert client.get("/readyz").json == {"status": "ready"}
+
+
+@pytest.mark.skipif(not DB_URL.startswith("postgresql"), reason="needs a database shared between processes")
+def test_concurrent_startup_on_empty_database(client):
+    """Gunicorn workers start together: none may crash because another one created the table first."""
+    workers = 8
+    barrier = Barrier(workers)
+
+    def start(_):
+        barrier.wait(timeout=30)
+        create_app({"DATABASE_URL": DB_URL, "TESTING": True}).extensions["engine"].dispose()
+
+    metadata.drop_all(client.application.extensions["engine"])
+    with ThreadPoolExecutor(workers) as pool:
+        list(pool.map(start, range(workers)))  # re-raises any startup error
+    assert client.get("/api/notes").json == []
 
 
 def test_index_served(client):
