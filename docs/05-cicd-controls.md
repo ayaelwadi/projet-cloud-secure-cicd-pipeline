@@ -61,8 +61,8 @@ can-i create deploy -n staging                             yes
 can-i create deploy -n production                          no
 can-i get secrets -n production                            no
 can-i create clusterrole                                   no
-can-i patch application/securenotes-production -n argocd   yes
-can-i delete application/securenotes-production -n argocd  no
+can-i patch application/taskflow-production -n argocd   yes
+can-i delete application/taskflow-production -n argocd  no
 ```
 
 ## 5.4 Known gaps and future work

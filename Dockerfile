@@ -15,7 +15,7 @@ RUN python -m venv /opt/venv \
 # ---- runtime stage: no build tools, non-root user, read-only friendly ----
 FROM ${PYTHON_IMAGE}
 LABEL org.opencontainers.image.source="https://github.com/ayaelwadi/projet-cloud-secure-cicd-pipeline" \
-      org.opencontainers.image.title="securenotes" \
+      org.opencontainers.image.title="taskflow" \
       org.opencontainers.image.licenses="MIT"
 # Non-root user; apk and pip are removed (no package manager at runtime) but its database
 # (/lib/apk/db) is kept so Trivy/Syft can still inventory OS packages for scans and the SBOM.
@@ -27,7 +27,7 @@ RUN apk upgrade --no-cache \
  && rm -rf /usr/local/lib/python3.12/site-packages/pip* /usr/local/bin/pip*
 COPY --from=builder /opt/venv /opt/venv
 WORKDIR /app
-COPY app/securenotes ./securenotes
+COPY app/taskflow ./taskflow
 ENV PATH=/opt/venv/bin:$PATH \
     PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1
@@ -36,4 +36,4 @@ EXPOSE 8080
 HEALTHCHECK --interval=30s --timeout=3s --retries=3 \
   CMD ["python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/healthz', timeout=2)"]
 CMD ["gunicorn", "--bind", "0.0.0.0:8080", "--workers", "2", "--worker-tmp-dir", "/tmp", \
-     "--access-logfile", "-", "--forwarded-allow-ips", "*", "securenotes.wsgi:app"]
+     "--access-logfile", "-", "--forwarded-allow-ips", "*", "taskflow.wsgi:app"]

@@ -32,7 +32,7 @@ gh ssh-key add ~/.ssh/id_ed25519_git_signing.pub --type signing --title "git sig
 To run the application locally, on an in-memory SQLite database, at `http://127.0.0.1:5000`:
 
 ```bash
-cd app && flask --app securenotes.wsgi run
+cd app && flask --app taskflow.wsgi run
 ```
 
 ## 6.2 Workflow
@@ -100,7 +100,7 @@ cosign download attestation ghcr.io/ayaelwadi/projet-cloud-secure-cicd-pipeline@
 
 | Environment | Address | Useful command |
 |---|---|---|
-| Staging | <http://10.10.100.135:30080> | `kubectl -n staging get pods` |
-| Production | <http://10.10.100.135:30081> | `kubectl -n production get pods` |
+| Staging | <http://192.168.17.136:30080> | `kubectl -n staging get pods` |
+| Production | <http://192.168.17.136:30081> | `kubectl -n production get pods` |
 | Argo CD | `kubectl -n argocd port-forward svc/argocd-server 8443:80`, then <http://127.0.0.1:8443> | `kubectl -n argocd get secret argocd-initial-admin-secret -o jsonpath='{.data.password}' \| base64 -d` for the password |
 | DefectDojo | Started on demand from [`tools/defectdojo/`](../tools/defectdojo) | See its [README](../tools/defectdojo/README.md) |

@@ -50,7 +50,7 @@ k3d runs k3s inside Docker. The cluster is created in seconds and can be rebuilt
 
 [Terraform](../infra/terraform) manages the cluster baseline: namespaces with Pod Security `restricted` in enforce, audit and warn modes, quotas and LimitRanges, a default-deny NetworkPolicy, Kyverno, Argo CD and the CI's RBAC.
 
-The [Helm chart](../deploy/helm/securenotes) is hardened: read-only root filesystem, `drop: [ALL]`, `seccompProfile: RuntimeDefault`, `automountServiceAccountToken: false`, declared resources and probes, NetworkPolicies between the application and the database. It only accepts an image by digest and fails otherwise. The database password is generated in the cluster on first install and then kept, thanks to `lookup` on the Helm side and `ignoreDifferences` on the Argo CD side.
+The [Helm chart](../deploy/helm/taskflow) is hardened: read-only root filesystem, `drop: [ALL]`, `seccompProfile: RuntimeDefault`, `automountServiceAccountToken: false`, declared resources and probes, NetworkPolicies between the application and the database. It only accepts an image by digest and fails otherwise. The database password is generated in the cluster on first install and then kept, thanks to `lookup` on the Helm side and `ignoreDifferences` on the Argo CD side.
 
 The [Kyverno policies](../deploy/policies) are written in CEL.
 
@@ -62,7 +62,7 @@ The [Kyverno policies](../deploy/policies) are written in CEL.
 
 Staging is deployed by the CI, because DAST needs fast feedback. The runner uses a service account limited to the `staging` namespace for this.
 
-The CI never touches production. It appends a commit to the `env/production` branch, protected as append-only, which holds the tested tree and the signed digest. Argo CD pulls that commit and reconciles it. The `securenotes` Argo CD project only allows this repository, this namespace and a closed list of resource kinds.
+The CI never touches production. It appends a commit to the `env/production` branch, protected as append-only, which holds the tested tree and the signed digest. Argo CD pulls that commit and reconciles it. The `taskflow` Argo CD project only allows this repository, this namespace and a closed list of resource kinds.
 
 ## 3.4 Environments
 

@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>TaskFlow</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  <header>
+    <div>
+      <h1>TaskFlow</h1>
+      <p>Tableau de tâches livré par un pipeline CI/CD sécurisé</p>
+    </div>
+    <dl id="stats" aria-label="Statistiques">
+      <div><dt>À faire</dt><dd data-stat="todo">0</dd></div>
+      <div><dt>En cours</dt><dd data-stat="in_progress">0</dd></div>
+      <div><dt>Terminées</dt><dd data-stat="done">0</dd></div>
+      <div class="warn"><dt>En retard</dt><dd data-stat="overdue">0</dd></div>
+    </dl>
+  </header>
+  <main>
+    <form id="new-task" autocomplete="off">
+      <input id="title" maxlength="120" placeholder="Nouvelle tâche" required>
+      <input id="description" maxlength="2000" placeholder="Description (facultatif)">
+      <select id="priority" aria-label="Priorité">
+        <option value="low">Basse</option>
+        <option value="medium" selected>Moyenne</option>
+        <option value="high">Haute</option>
+      </select>
+      <input id="due" type="date" min="2000-01-01" max="2100-12-31" aria-label="Échéance">
+      <button type="submit">Ajouter</button>
+    </form>
+    <div class="filters">
+      <input id="search" type="search" maxlength="100" placeholder="Rechercher...">
+      <select id="filter-priority" aria-label="Filtrer par priorité">
+        <option value="">Toutes priorités</option>
+        <option value="high">Haute</option>
+        <option value="medium">Moyenne</option>
+        <option value="low">Basse</option>
+      </select>
+    </div>
+    <p id="error" role="alert" hidden></p>
+    <section class="board">
+      <div class="column" data-status="todo"><h2>À faire</h2><ul></ul></div>
+      <div class="column" data-status="in_progress"><h2>En cours</h2><ul></ul></div>
+      <div class="column" data-status="done"><h2>Terminé</h2><ul></ul></div>
+    </section>
+  </main>
+  <script src="/static/app.js"></script>
+</body>
+</html>

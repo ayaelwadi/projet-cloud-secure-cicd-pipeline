@@ -1,0 +1,6 @@
+apiVersion: v2
+name: taskflow
+description: TaskFlow task board (Flask API + PostgreSQL) hardened for the DevSecOps pipeline
+type: application
+version: 2.0.0
+appVersion: "2.0.0"
