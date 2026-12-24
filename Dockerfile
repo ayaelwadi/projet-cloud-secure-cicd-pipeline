@@ -19,7 +19,9 @@ LABEL org.opencontainers.image.source="https://github.com/ayaelwadi/projet-cloud
       org.opencontainers.image.licenses="MIT"
 # Non-root user; apk and pip are removed (no package manager at runtime) but its database
 # (/lib/apk/db) is kept so Trivy/Syft can still inventory OS packages for scans and the SBOM.
-RUN addgroup -S -g 10001 app \
+# Security fixes published by Alpine after the base image was built are applied first.
+RUN apk upgrade --no-cache \
+ && addgroup -S -g 10001 app \
  && adduser -S -D -H -u 10001 -G app -h /app -s /sbin/nologin app \
  && rm -f /sbin/apk \
  && rm -rf /usr/local/lib/python3.12/site-packages/pip* /usr/local/bin/pip*
