@@ -6,12 +6,12 @@ This document maps each OWASP Top 10 CI/CD risk to the project's controls. Each 
 
 | Risk | Applied controls | Evidence |
 |---|---|---|
-| CICD-SEC-1, insufficient flow control | The `main-protection` ruleset requires a pull request, seven up-to-date required checks, a linear history and signed commits (`required_signatures`). It forbids force-pushes and deletion, and requires resolved conversations. The `production` environment requires a reviewer and only accepts `main`. The `env/production` branch is append-only. | `gh api repos/zak-li/secure-cicd-pipeline/rulesets`, then `environments/production` |
+| CICD-SEC-1, insufficient flow control | The `main-protection` ruleset requires a pull request, seven up-to-date required checks, a linear history and signed commits (`required_signatures`). It forbids force-pushes and deletion, and requires resolved conversations. The `production` environment requires a reviewer and only accepts `main`. The `env/production` branch is append-only. | `gh api repos/ayaelwadi/projet-cloud-secure-cicd-pipeline/rulesets`, then `environments/production` |
 | CICD-SEC-2, inadequate identity and access management | A single admin account for a solo project, a short-lived CI token, a limited `ci-deployer` service account and a restricted Argo CD project | [`ci-rbac.tf`](../infra/terraform/ci-rbac.tf), [`project.yaml`](../deploy/argocd/templates/project.yaml) |
 | CICD-SEC-3, dependency chain abuse | Python dependencies pinned with hashes and `--require-hashes`, images pinned by digest, Dependabot with a 7-day cooldown, SCA with Trivy | [`requirements.txt`](../app/requirements.txt), [`Dockerfile`](../Dockerfile), [`dependabot.yml`](../.github/dependabot.yml) |
 | CICD-SEC-4, poisoned pipeline execution | No `pull_request_target`, self-hosted jobs only on a `push` to `main`, mandatory approval of workflows from any external contributor, no untrusted event data interpolated into a `run:` step | [`devsecops.yml`](../.github/workflows/devsecops.yml), `actions/permissions/fork-pr-contributor-approval` |
 | CICD-SEC-5, insufficient pipeline-based access controls | `contents: read` by default with per-job elevation, a repository-level `GITHUB_TOKEN` that is read-only and cannot approve pull requests, `persist-credentials: false` except for the promotion | The workflow, and `actions/permissions/workflow` |
-| CICD-SEC-6, insufficient credential hygiene | No static secret: OIDC for Sigstore and a short-lived `GITHUB_TOKEN` for GHCR. Secret scanning and push protection, Gitleaks over the full history, application secrets generated in the cluster | `gh api repos/zak-li/secure-cicd-pipeline --jq .security_and_analysis` |
+| CICD-SEC-6, insufficient credential hygiene | No static secret: OIDC for Sigstore and a short-lived `GITHUB_TOKEN` for GHCR. Secret scanning and push protection, Gitleaks over the full history, application secrets generated in the cluster | `gh api repos/ayaelwadi/projet-cloud-secure-cicd-pipeline --jq .security_and_analysis` |
 | CICD-SEC-7, insecure system configuration | Hardened runner (dedicated user without sudo, binary verified by SHA-256, workspace wiped on every job), k3s API bound to `127.0.0.1`, secrets encrypted at rest, Pod Security `restricted`, default-deny networking | [`setup-runner.sh`](../infra/runner/setup-runner.sh), [`cluster.yaml`](../infra/k3d/cluster.yaml), [`main.tf`](../infra/terraform/main.tf) |
 | CICD-SEC-8, ungoverned usage of third-party services | Repository-level allow-list of actions with `allowed_actions: selected`, mandatory SHA pinning, tools in containers pinned by digest | `actions/permissions` and `actions/permissions/selected-actions` |
 | CICD-SEC-9, improper artifact integrity validation | Attested CycloneDX SBOM, keyless Cosign signature recorded in Rekor, SLSA provenance, verification before staging with `cosign verify` then at admission with Kyverno, deployment by digest only | `image` job, [`deploy/policies/`](../deploy/policies) |
@@ -22,7 +22,7 @@ This document maps each OWASP Top 10 CI/CD risk to the project's controls. Each 
 These commands read each setting straight from the GitHub API:
 
 ```bash
-R=zak-li/secure-cicd-pipeline
+R=ayaelwadi/projet-cloud-secure-cicd-pipeline
 gh api repos/$R --jq '.security_and_analysis'
 gh api repos/$R/actions/permissions
 gh api repos/$R/actions/permissions/selected-actions

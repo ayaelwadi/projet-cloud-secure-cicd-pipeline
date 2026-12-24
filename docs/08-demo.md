@@ -8,7 +8,7 @@ Before the session, check on the VM that the cluster, the runner and production 
 
 ```bash
 k3d cluster start devsecops && kubectl get pods -A | grep -vE 'Running|Completed'
-systemctl status actions.runner.zak-li-secure-cicd-pipeline.vm-k3d --no-pager | head -3
+systemctl status actions.runner.ayaelwadi-projet-cloud-secure-cicd-pipeline.vm-k3d --no-pager | head -3
 curl -s http://10.10.100.135:30081/readyz
 ```
 
@@ -61,9 +61,9 @@ sudo -u gh-runner kubectl auth can-i create deploy -n production
 git push origin HEAD:main
 
 # The origin of a published image is checked with Cosign
-cosign verify ghcr.io/zak-li/secure-cicd-pipeline@<digest> \
+cosign verify ghcr.io/ayaelwadi/projet-cloud-secure-cicd-pipeline@<digest> \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com \
-  --certificate-identity https://github.com/zak-li/secure-cicd-pipeline/.github/workflows/devsecops.yml@refs/heads/main
+  --certificate-identity https://github.com/ayaelwadi/projet-cloud-secure-cicd-pipeline/.github/workflows/devsecops.yml@refs/heads/main
 ```
 
 The first two commands fail with a Kyverno message naming the rule involved: untrusted registry, missing digest or unsigned image.

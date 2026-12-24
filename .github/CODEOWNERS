@@ -1,6 +1,6 @@
 # Every change is reviewed by the owner; the pipeline, policies and infrastructure are the most sensitive.
-*                   @zak-li
-/.github/           @zak-li
-/security/          @zak-li
-/deploy/policies/   @zak-li
-/infra/             @zak-li
+*                   @ayaelwadi
+/.github/           @ayaelwadi
+/security/          @ayaelwadi
+/deploy/policies/   @ayaelwadi
+/infra/             @ayaelwadi

@@ -48,7 +48,7 @@ The pipeline itself is protected: actions pinned by SHA and restricted to an all
 Install the local guardrails then the application, with hash-verified dependencies:
 
 ```bash
-git clone https://github.com/zak-li/secure-cicd-pipeline.git
+git clone https://github.com/ayaelwadi/projet-cloud-secure-cicd-pipeline.git
 cd secure-cicd-pipeline
 pip install pre-commit && pre-commit install
 cd app

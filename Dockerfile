@@ -14,7 +14,7 @@ RUN python -m venv /opt/venv \
 
 # ---- runtime stage: no build tools, non-root user, read-only friendly ----
 FROM ${PYTHON_IMAGE}
-LABEL org.opencontainers.image.source="https://github.com/zak-li/secure-cicd-pipeline" \
+LABEL org.opencontainers.image.source="https://github.com/ayaelwadi/projet-cloud-secure-cicd-pipeline" \
       org.opencontainers.image.title="securenotes" \
       org.opencontainers.image.licenses="MIT"
 # Non-root user; apk and pip are removed (no package manager at runtime) but its database

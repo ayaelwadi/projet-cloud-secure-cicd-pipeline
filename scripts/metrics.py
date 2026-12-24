@@ -41,7 +41,7 @@ def minutes(seconds: float) -> str:
 def main() -> None:
     sys.stdout.reconfigure(encoding="utf-8")  # Markdown with accents/arrows on any console
     ap = argparse.ArgumentParser()
-    ap.add_argument("repo", nargs="?", default="zak-li/secure-cicd-pipeline")
+    ap.add_argument("repo", nargs="?", default="ayaelwadi/projet-cloud-secure-cicd-pipeline")
     ap.add_argument("--limit", type=int, default=100)
     args = ap.parse_args()
 

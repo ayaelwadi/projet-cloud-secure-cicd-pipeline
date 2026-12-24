@@ -1,6 +1,6 @@
 # The pipeline always deploys by immutable digest (image.digest), never by tag.
 image:
-  repository: ghcr.io/zak-li/secure-cicd-pipeline
+  repository: ghcr.io/ayaelwadi/projet-cloud-secure-cicd-pipeline
   digest: ""          # sha256:... set by CI (--set image.digest=...)
   pullPolicy: IfNotPresent
 
