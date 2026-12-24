@@ -82,7 +82,7 @@ k3d cluster create --config infra/k3d/cluster.yaml
 cd infra/terraform
 terraform init -backend-config="path=$HOME/.tfstate/devsecops.tfstate"
 terraform apply
-sudo infra/runner/setup-runner.sh "$(gh api -X POST repos/zak-li/secure-cicd-pipeline/actions/runners/registration-token --jq .token)"
+sudo infra/runner/setup-runner.sh "$(gh api -X POST repos/ayaelwadi/projet-cloud-secure-cicd-pipeline/actions/runners/registration-token --jq .token)"
 ```
 
 ## 3.6 Future work

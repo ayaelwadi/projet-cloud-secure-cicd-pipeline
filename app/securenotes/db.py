@@ -21,6 +21,9 @@ from sqlalchemy.pool import StaticPool
 
 metadata = MetaData()
 
+# Arbitrary but fixed key: every worker and replica must ask for the same advisory lock
+SCHEMA_LOCK_KEY = 7_305_001
+
 notes = Table(
     "notes",
     metadata,
@@ -31,6 +34,15 @@ notes = Table(
 )
 
 
+def create_schema(engine: Engine) -> None:
+    """Create missing tables. Workers and replicas start together, and "check then create" is not
+    atomic: on PostgreSQL a lock, released at commit, lets one of them create while the others wait."""
+    with engine.begin() as conn:
+        if conn.dialect.name == "postgresql":
+            conn.execute(select(func.pg_advisory_xact_lock(SCHEMA_LOCK_KEY)))
+        metadata.create_all(conn)
+
+
 def init_db(app: Flask) -> None:
     url = app.config["DATABASE_URL"]
     kwargs = {"pool_pre_ping": True}
@@ -38,7 +50,7 @@ def init_db(app: Flask) -> None:
         # one shared in-memory DB for tests
         kwargs.update(connect_args={"check_same_thread": False}, poolclass=StaticPool)
     engine = create_engine(url, **kwargs)
-    metadata.create_all(engine)
+    create_schema(engine)
     app.extensions["engine"] = engine
 
 

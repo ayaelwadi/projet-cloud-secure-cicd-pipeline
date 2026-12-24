@@ -4,5 +4,5 @@
 vulnerabilities: []
 #  - id: CVE-YYYY-NNNNN
 #    paths: ["usr/lib/x86_64-linux-gnu/libexample.so"]
-#    statement: "Not reachable: library not loaded by the app (owner: @zak-li)"
+#    statement: "Not reachable: library not loaded by the app (owner: @ayaelwadi)"
 #    expired_at: 2027-01-31

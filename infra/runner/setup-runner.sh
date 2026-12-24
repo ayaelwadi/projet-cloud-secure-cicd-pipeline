@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Installs a hardened GitHub Actions self-hosted runner on the lab VM.
 # Usage (on the VM, as an admin):  sudo ./setup-runner.sh <registration-token>
-#   token: gh api -X POST repos/zak-li/secure-cicd-pipeline/actions/runners/registration-token --jq .token
+#   token: gh api -X POST repos/ayaelwadi/projet-cloud-secure-cicd-pipeline/actions/runners/registration-token --jq .token
 #
 # Hardening (docs/05-cicd-controls.md):
 #   - dedicated system user "gh-runner", no sudo, no login shell
@@ -12,7 +12,7 @@
 set -euo pipefail
 
 TOKEN="${1:?registration token required}"
-REPO_URL="https://github.com/zak-li/secure-cicd-pipeline"
+REPO_URL="https://github.com/ayaelwadi/projet-cloud-secure-cicd-pipeline"
 RUSER=gh-runner
 RHOME=/opt/actions-runner
 

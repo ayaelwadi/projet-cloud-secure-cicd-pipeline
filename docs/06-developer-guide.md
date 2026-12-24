@@ -7,7 +7,7 @@ This guide explains how to contribute without breaking the pipeline, and what to
 Clone the repository, install the local guardrails and the application, then run the tests:
 
 ```bash
-git clone https://github.com/zak-li/secure-cicd-pipeline.git && cd secure-cicd-pipeline
+git clone https://github.com/ayaelwadi/projet-cloud-secure-cicd-pipeline.git && cd secure-cicd-pipeline
 pip install pre-commit && pre-commit install
 cd app
 python3.12 -m venv .venv && . .venv/bin/activate
@@ -90,10 +90,10 @@ The digest is shown in the `Image` job and in the Packages tab:
 
 ```bash
 DIGEST=sha256:<digest>
-cosign verify ghcr.io/zak-li/secure-cicd-pipeline@$DIGEST \
+cosign verify ghcr.io/ayaelwadi/projet-cloud-secure-cicd-pipeline@$DIGEST \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com \
-  --certificate-identity https://github.com/zak-li/secure-cicd-pipeline/.github/workflows/devsecops.yml@refs/heads/main
-cosign download attestation ghcr.io/zak-li/secure-cicd-pipeline@$DIGEST | jq -r .payload | base64 -d | jq .predicateType
+  --certificate-identity https://github.com/ayaelwadi/projet-cloud-secure-cicd-pipeline/.github/workflows/devsecops.yml@refs/heads/main
+cosign download attestation ghcr.io/ayaelwadi/projet-cloud-secure-cicd-pipeline@$DIGEST | jq -r .payload | base64 -d | jq .predicateType
 ```
 
 ## 6.7 Accessing the VM environments

@@ -7,7 +7,7 @@
 set -euo pipefail
 
 RUN_ID="${1:?run id required (gh run list)}"
-REPO="${2:-zak-li/secure-cicd-pipeline}"
+REPO="${2:-ayaelwadi/projet-cloud-secure-cicd-pipeline}"
 DD_URL="${DD_URL:?DD_URL required}"
 DD_USER="${DD_USER:-admin}"
 DD_PASSWORD="${DD_PASSWORD:?DD_PASSWORD required}"

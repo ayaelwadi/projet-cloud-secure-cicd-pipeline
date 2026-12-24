@@ -1,6 +1,6 @@
 # 1. Requirements
 
-This document sets out what the project must deliver: the context, measurable goals, scope, requirements and constraints. It is the reference used at the end to check that every request in the [subject](00-subject.md) has an implementation in the [`zak-li/secure-cicd-pipeline`](https://github.com/zak-li/secure-cicd-pipeline) repository.
+This document sets out what the project must deliver: the context, measurable goals, scope, requirements and constraints. It is the reference used at the end to check that every request in the [subject](00-subject.md) has an implementation in the [`ayaelwadi/projet-cloud-secure-cicd-pipeline`](https://github.com/ayaelwadi/projet-cloud-secure-cicd-pipeline) repository.
 
 `Project.` Building a secure CI/CD pipeline (DevSecOps), final-year project, CIR track, 2026-2027.
 

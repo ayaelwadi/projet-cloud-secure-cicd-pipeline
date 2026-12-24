@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1.7
 # Base images are pinned by digest (immutable); Dependabot proposes digest updates.
 # Alpine (musl): 0 CRITICAL/HIGH CVE vs 56 for python:3.12-slim at the time of choice (Trivy, 2026-12-12)
-ARG PYTHON_IMAGE=python:3.12-alpine@sha256:bc21b0346f531d55bcf3759f1f03df668fa0f0ba6bb1f5fa50f395f9dd680ea7
+ARG PYTHON_IMAGE=python:3.12-alpine@sha256:3ed2b2d6f92e4b4fce1ae0ea0e6759f05799626387ec288962e947565ab7d3dc
 
 # ---- build stage: install pinned, hash-verified dependencies into a venv ----
 FROM ${PYTHON_IMAGE} AS builder
@@ -14,12 +14,14 @@ RUN python -m venv /opt/venv \
 
 # ---- runtime stage: no build tools, non-root user, read-only friendly ----
 FROM ${PYTHON_IMAGE}
-LABEL org.opencontainers.image.source="https://github.com/zak-li/secure-cicd-pipeline" \
+LABEL org.opencontainers.image.source="https://github.com/ayaelwadi/projet-cloud-secure-cicd-pipeline" \
       org.opencontainers.image.title="securenotes" \
       org.opencontainers.image.licenses="MIT"
 # Non-root user; apk and pip are removed (no package manager at runtime) but its database
 # (/lib/apk/db) is kept so Trivy/Syft can still inventory OS packages for scans and the SBOM.
-RUN addgroup -S -g 10001 app \
+# Security fixes published by Alpine after the base image was built are applied first.
+RUN apk upgrade --no-cache \
+ && addgroup -S -g 10001 app \
  && adduser -S -D -H -u 10001 -G app -h /app -s /sbin/nologin app \
  && rm -f /sbin/apk \
  && rm -rf /usr/local/lib/python3.12/site-packages/pip* /usr/local/bin/pip*
