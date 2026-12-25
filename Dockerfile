@@ -35,5 +35,7 @@ USER 10001:10001
 EXPOSE 8080
 HEALTHCHECK --interval=30s --timeout=3s --retries=3 \
   CMD ["python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/healthz', timeout=2)"]
+# --no-control-socket: gunicorn >= 26 opens a runtime management socket by default; not needed
+# here (smaller attack surface) and it cannot be created on the read-only root filesystem anyway.
 CMD ["gunicorn", "--bind", "0.0.0.0:8080", "--workers", "2", "--worker-tmp-dir", "/tmp", \
-     "--access-logfile", "-", "--forwarded-allow-ips", "*", "taskflow.wsgi:app"]
+     "--no-control-socket", "--access-logfile", "-", "--forwarded-allow-ips", "*", "taskflow.wsgi:app"]

@@ -49,14 +49,18 @@ spec:
               value: /run/secrets/taskflow/db-password
             - name: API_TOKEN_FILE
               value: /run/secrets/taskflow/api-token
+            - name: DB_STARTUP_TIMEOUT
+              value: "150"
           securityContext: {{- include "taskflow.containerSecurity" . | nindent 12 }}
           resources: {{- toYaml .Values.resources | nindent 12 }}
           # timeouts sized for a loaded lab VM (2 vCPU, active DAST scan): avoid false restarts
+          # workers wait up to DB_STARTUP_TIMEOUT for the database before serving: the startup
+          # window (60 x 3 s) must stay larger than that wait
           startupProbe:
             httpGet: { path: /healthz, port: http }
             periodSeconds: 3
             timeoutSeconds: 3
-            failureThreshold: 20
+            failureThreshold: 60
           livenessProbe:
             httpGet: { path: /healthz, port: http }
             periodSeconds: 15
