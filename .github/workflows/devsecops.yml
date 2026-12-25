@@ -344,7 +344,7 @@ jobs:
           helm upgrade --install taskflow deploy/helm/taskflow \
             --namespace staging -f deploy/helm/taskflow/values-staging.yaml \
             --set image.digest="$DIGEST" \
-            --atomic --wait --timeout 5m
+            --atomic --wait --timeout 8m
       - name: Smoke test
         run: |
           for i in $(seq 1 20); do curl -fsS http://127.0.0.1:30080/readyz && exit 0; sleep 3; done; exit 1

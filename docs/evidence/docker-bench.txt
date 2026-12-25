@@ -1,25 +1,21 @@
-Initializing 2026-12-12T23:11:47+00:00
-
-
 Section A - Check results
 
 [INFO] 1 - Host Configuration
 [INFO] 1.1 - Linux Hosts Specific Configuration
 [WARN] 1.1.1 - Ensure a separate partition for containers has been created (Automated)
 [INFO] 1.1.2 - Ensure only trusted users are allowed to control Docker daemon (Automated)
-[INFO]       * Users: zak,gh-runner
+[INFO]       * Users: <docker group members>
 [PASS] 1.1.3 - Ensure auditing is configured for the Docker daemon (Automated)
 [PASS] 1.1.4 - Ensure auditing is configured for Docker files and directories -/run/containerd (Automated)
 [PASS] 1.1.5 - Ensure auditing is configured for Docker files and directories - /var/lib/docker (Automated)
 [PASS] 1.1.6 - Ensure auditing is configured for Docker files and directories - /etc/docker (Automated)
 [PASS] 1.1.7 - Ensure auditing is configured for Docker files and directories - docker.service (Automated)
-[PASS] 1.1.8 - Ensure auditing is configured for Docker files and directories - containerd.sock (Automated)
+[INFO] 1.1.8 - Ensure auditing is configured for Docker files and directories - containerd.sock (Automated)
+[INFO]        * File not found
 [PASS] 1.1.9 - Ensure auditing is configured for Docker files and directories - docker.socket (Automated)
-[INFO] 1.1.10 - Ensure auditing is configured for Docker files and directories - /etc/default/docker (Automated)
-[INFO]        * File not found
+[PASS] 1.1.10 - Ensure auditing is configured for Docker files and directories - /etc/default/docker (Automated)
 [PASS] 1.1.11 - Ensure auditing is configured for Dockerfiles and directories - /etc/docker/daemon.json (Automated)
-[INFO] 1.1.12 - 1.1.12 Ensure auditing is configured for Dockerfiles and directories - /etc/containerd/config.toml (Automated)
-[INFO]        * File not found
+[WARN] 1.1.12 - 1.1.12 Ensure auditing is configured for Dockerfiles and directories - /etc/containerd/config.toml (Automated)
 [INFO] 1.1.13 - Ensure auditing is configured for Docker files and directories - /etc/sysconfig/docker (Automated)
 [INFO]        * File not found
 [PASS] 1.1.14 - Ensure auditing is configured for Docker files and directories - /usr/bin/containerd (Automated)
@@ -32,13 +28,13 @@ Section A - Check results
 [INFO] 1.2 - General Configuration
 [NOTE] 1.2.1 - Ensure the container host has been Hardened (Manual)
 [PASS] 1.2.2 - Ensure that the version of Docker is up to date (Manual)
-[INFO]        * Using 29.1.3 which is current
+[INFO]        * Using 28.5.2+4 which is current
 [INFO]        * Check with your operating system vendor for support and security maintenance for Docker
 
 [INFO] 2 - Docker daemon configuration
 [NOTE] 2.1 - Run the Docker daemon as a non-root user, if possible (Manual)
 [WARN] 2.2 - Ensure network traffic is restricted between containers on the default bridge (Scored)
-[PASS] 2.3 - Ensure the logging level is set to 'info' (Scored)
+[WARN] 2.3 - Ensure the logging level is set to 'info' (Scored)
 [PASS] 2.4 - Ensure Docker is allowed to make changes to iptables (Scored)
 [PASS] 2.5 - Ensure insecure registries are not used (Scored)
 [PASS] 2.6 - Ensure aufs storage driver is not used (Scored)
@@ -84,10 +80,8 @@ Section A - Check results
 [PASS] 3.16 - Ensure that the Docker socket file permissions are set to 660 or more restrictively (Automated)
 [PASS] 3.17 - Ensure that the daemon.json file ownership is set to root:root (Automated)
 [PASS] 3.18 - Ensure that daemon.json file permissions are set to 644 or more restrictive (Automated)
-[INFO] 3.19 - Ensure that the /etc/default/docker file ownership is set to root:root (Automated)
-[INFO]       * File not found
-[INFO] 3.20 - Ensure that the /etc/default/docker file permissions are set to 644 or more restrictively (Automated)
-[INFO]       * File not found
+[PASS] 3.19 - Ensure that the /etc/default/docker file ownership is set to root:root (Automated)
+[PASS] 3.20 - Ensure that the /etc/default/docker file permissions are set to 644 or more restrictively (Automated)
 [INFO] 3.21 - Ensure that the /etc/sysconfig/docker file permissions are set to 644 or more restrictively (Automated)
 [INFO]       * File not found
 [INFO] 3.22 - Ensure that the /etc/sysconfig/docker file ownership is set to root:root (Automated)
@@ -104,11 +98,21 @@ Section A - Check results
 [NOTE] 4.4 - Ensure images are scanned and rebuilt to include security patches (Manual)
 [WARN] 4.5 - Ensure Content trust for Docker is Enabled (Automated)
 [WARN] 4.6 - Ensure that HEALTHCHECK instructions have been added to container images (Automated)
+[WARN]      * No Healthcheck found: 7ca836c067af
 [WARN]      * No Healthcheck found: [rancher/k3s:v1.37.3-k3s1]
+[WARN]      * No Healthcheck found: [reg.kyverno.io/kyverno/kyverno:v1.20.0]
+[WARN]      * No Healthcheck found: [reg.kyverno.io/kyverno/kyverno-cli:v1.20.0]
+[WARN]      * No Healthcheck found: [ghcr.io/kyverno/readiness-checker:v1.20.0]
+[WARN]      * No Healthcheck found: [reg.kyverno.io/kyverno/kyvernopre:v1.20.0]
+[WARN]      * No Healthcheck found: [ghcr.io/k3d-io/k3d-tools:5.9.0]
 [WARN]      * No Healthcheck found: [ghcr.io/k3d-io/k3d-proxy:5.9.0]
-[PASS] 4.7 - Ensure update instructions are not used alone in the Dockerfile (Manual)
+[WARN]      * No Healthcheck found: [hello-world:latest]
+[INFO] 4.7 - Ensure update instructions are not used alone in the Dockerfile (Manual)
+[INFO]      * Update instruction found: [localstack/localstack:latest]
+[INFO]      * Update instruction found: [ghcr.io/k3d-io/k3d-tools:5.9.0]
 [NOTE] 4.8 - Ensure setuid and setgid permissions are removed (Manual)
-[PASS] 4.9 - Ensure that COPY is used instead of ADD in Dockerfiles (Manual)
+[INFO] 4.9 - Ensure that COPY is used instead of ADD in Dockerfiles (Manual)
+[INFO]      * ADD in image history: [localstack/localstack:latest]
 [NOTE] 4.10 - Ensure secrets are not stored in Dockerfiles (Manual)
 [NOTE] 4.11 - Ensure only verified packages are installed (Manual)
 [NOTE] 4.12 - Ensure all signed artifacts are validated (Manual)
@@ -143,7 +147,9 @@ Section A - Check results
 [WARN] 5.14 - Ensure that incoming container traffic is bound to a specific host interface (Automated)
 [WARN]       * Port being bound to wildcard IP: 0.0.0.0 in k3d-devsecops-serverlb
 [WARN]       * Port being bound to wildcard IP: 0.0.0.0 in k3d-devsecops-serverlb
-[PASS] 5.15 - Ensure that the 'on-failure' container restart policy is set to '5' (Automated)
+[WARN] 5.15 - Ensure that the 'on-failure' container restart policy is set to '5' (Automated)
+[WARN]       * MaximumRetryCount is not set to 5: k3d-devsecops-serverlb
+[WARN]       * MaximumRetryCount is not set to 5: k3d-devsecops-server-0
 [PASS] 5.16 - Ensure that the host's process namespace is not shared (Automated)
 [PASS] 5.17 - Ensure that the host's IPC namespace is not shared (Automated)
 [PASS] 5.18 - Ensure that host devices are not directly exposed to containers (Manual)
@@ -174,7 +180,8 @@ Section A - Check results
 
 [INFO] 6 - Docker Security Operations
 [INFO] 6.1 - Ensure that image sprawl is avoided (Manual)
-[INFO]      * There are currently: 3 images
+[INFO]      * There are currently: 11 images
+[INFO]      * Only 2 out of 11 are in use
 [INFO] 6.2 - Ensure that container sprawl is avoided (Manual)
 [INFO]      * There are currently a total of 2 containers, with 2 of them currently running
 
@@ -193,5 +200,4 @@ Section A - Check results
 Section C - Score
 
 [INFO] Checks: 117
-[INFO] Score: 30
-
+[INFO] Score: 27
