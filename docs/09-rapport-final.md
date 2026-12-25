@@ -19,7 +19,7 @@ Les équipes livrent plusieurs fois par jour grâce à la CI/CD. Si la sécurit�
 
 ### 1.2 Point de départ et travail réalisé
 
-Par transparence : le squelette du pipeline provient du projet open source `secure-cicd-pipeline` de Zakaria Rahali, publié sous licence MIT. Sa mention de copyright est conservée dans [`LICENSE`](../LICENSE), comme l'exige la licence. Ce dépôt est un travail distinct qui s'appuie sur cette base. Les apports propres à ce dépôt sont les suivants.
+Par transparence : le squelette du pipeline provient d'un projet open source publié sous licence MIT. Sa mention de copyright est conservée dans [`LICENSE`](../LICENSE), comme l'exige la licence. Ce dépôt est un travail distinct qui s'appuie sur cette base. Les apports propres à ce dépôt sont les suivants.
 
 | Domaine | Travail réalisé |
 |---|---|
