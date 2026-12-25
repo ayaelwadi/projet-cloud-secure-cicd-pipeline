@@ -1,5 +1,5 @@
 # Helm templates are Go templates, not valid YAML before rendering (the rendered chart is scanned by Checkov)
-deploy/helm/securenotes/templates/
+deploy/helm/taskflow/templates/
 deploy/policies/templates/
 # generated / third-party
 app/requirements*.txt

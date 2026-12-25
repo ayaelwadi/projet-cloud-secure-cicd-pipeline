@@ -8,7 +8,7 @@ This policy sets what blocks a release, how false positives and accepted risks a
 |---|---|---|---|
 | Secrets | Gitleaks over the full history, GitHub push protection | any secret | nothing, everything blocks |
 | Quality and tests | Ruff, pytest | a lint or format error, a failing test, coverage below 85% | nothing, everything blocks |
-| SAST | Semgrep, public rules and [project rules](../security/semgrep/securenotes.yml) | an `ERROR` severity finding | `WARNING` and `INFO`, as pull request annotations and SARIF |
+| SAST | Semgrep, public rules and [project rules](../security/semgrep/taskflow.yml) | an `ERROR` severity finding | `WARNING` and `INFO`, as pull request annotations and SARIF |
 | SCA | Trivy fs | a `CRITICAL` or `HIGH` CVE with a fix | every other severity, as SARIF |
 | Image | Trivy image | a `CRITICAL` or `HIGH` CVE with a fix | every other severity |
 | Licences | Trivy with [`trivy-license.yaml`](../security/trivy-license.yaml) | a forbidden licence: AGPL, SSPL, BUSL, Commons Clause, CC-BY-NC | restricted licences, GPL and LGPL |

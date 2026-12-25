@@ -1,4 +1,4 @@
-"""SecureNotes: demo web app + REST API + PostgreSQL used to exercise the DevSecOps pipeline."""
+"""TaskFlow: Kanban-style task board (web UI + REST API + PostgreSQL) used to exercise the DevSecOps pipeline."""
 
 import os
 from urllib.parse import quote
@@ -25,8 +25,8 @@ def _database_url() -> str:
     host = os.environ.get("DB_HOST")
     if not host:
         return "sqlite+pysqlite:///:memory:"
-    user = os.environ.get("DB_USER", "securenotes")
-    name = os.environ.get("DB_NAME", "securenotes")
+    user = os.environ.get("DB_USER", "taskflow")
+    name = os.environ.get("DB_NAME", "taskflow")
     password = quote(_secret("DB_PASSWORD"), safe="")
     return f"postgresql+psycopg://{user}:{password}@{host}:{os.environ.get('DB_PORT', '5432')}/{name}"
 
@@ -40,15 +40,17 @@ class HtmlSafeJSONProvider(DefaultJSONProvider):
         return out.replace("<", "\\u003c").replace(">", "\\u003e").replace("&", "\\u0026").replace("'", "\\u0027")
 
 
-class SecureNotesApp(Flask):
+class TaskFlowApp(Flask):
     json_provider_class = HtmlSafeJSONProvider
 
 
 def create_app(config: dict | None = None) -> Flask:
-    app = SecureNotesApp(__name__)
+    app = TaskFlowApp(__name__)
     app.config.update(
         DATABASE_URL=_database_url(),
         API_TOKEN=_secret("API_TOKEN"),
+        # Seconds to wait for the database at startup (pods may start before PostgreSQL is ready)
+        DB_STARTUP_TIMEOUT=float(os.environ.get("DB_STARTUP_TIMEOUT", "60")),
         MAX_CONTENT_LENGTH=64 * 1024,
         JSON_SORT_KEYS=False,
     )

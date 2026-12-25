@@ -20,7 +20,7 @@ services:
     environment:
       <<: *dd-env
       DD_ADMIN_USER: admin
-      DD_ADMIN_MAIL: admin@securenotes.local
+      DD_ADMIN_MAIL: admin@taskflow.local
       DD_ADMIN_PASSWORD: ${DD_ADMIN_PASSWORD}
       DD_ADMIN_FIRST_NAME: Admin
       DD_ADMIN_LAST_NAME: DevSecOps

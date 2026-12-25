@@ -1,4 +1,4 @@
-# DevSecOps pipeline for SecureNotes.
+# DevSecOps pipeline for TaskFlow.
 #   PR  : secrets -> lint/tests -> SAST -> SCA -> IaC -> image build + scan (no push)
 #   main: same + push, SBOM, keyless signature -> staging (self-hosted, k3d) -> DAST
 #         -> quality gate -> manual approval -> GitOps promotion (Argo CD) -> production
@@ -196,10 +196,10 @@ jobs:
       - name: Render Helm chart (what is actually deployed)
         run: |
           mkdir -p rendered
-          helm lint deploy/helm/securenotes --set image.digest=sha256:0000000000000000000000000000000000000000000000000000000000000000
-          helm template sn deploy/helm/securenotes --namespace production -f deploy/helm/securenotes/values-prod.yaml \
+          helm lint deploy/helm/taskflow --set image.digest=sha256:0000000000000000000000000000000000000000000000000000000000000000
+          helm template taskflow deploy/helm/taskflow --namespace production -f deploy/helm/taskflow/values-prod.yaml \
             --set image.digest=sha256:0000000000000000000000000000000000000000000000000000000000000000 \
-            > rendered/securenotes.yaml
+            > rendered/taskflow.yaml
       - name: Checkov (Terraform, Kubernetes manifests, Dockerfile)
         run: |
           docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp -v "$PWD:/repo" -w /repo \
@@ -234,21 +234,21 @@ jobs:
         with:
           context: .
           load: true
-          tags: securenotes:scan
+          tags: taskflow:scan
           provenance: false
           cache-from: type=gha
           cache-to: type=gha,mode=max
       - name: Image scan - SARIF (all severities)
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
-          image-ref: securenotes:scan
+          image-ref: taskflow:scan
           format: sarif
           output: trivy-image.sarif
           trivyignores: security/trivy-ignore.yaml
       - name: Image scan - gate
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
-          image-ref: securenotes:scan
+          image-ref: taskflow:scan
           severity: ${{ env.BLOCKING_SEVERITIES }}
           ignore-unfixed: true
           exit-code: "1"
@@ -259,7 +259,7 @@ jobs:
       - name: Licence gate (forbidden licences block, OS + Python packages)
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
-          image-ref: securenotes:scan
+          image-ref: taskflow:scan
           scanners: license
           severity: CRITICAL
           exit-code: "1"
@@ -323,7 +323,7 @@ jobs:
     runs-on: [self-hosted, linux, vm-k3d]    # never used by pull_request events
     environment:
       name: staging
-      url: http://10.10.100.135:30080
+      url: http://192.168.17.136:30080
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -341,8 +341,8 @@ jobs:
         env:
           DIGEST: ${{ needs.image.outputs.digest }}
         run: |
-          helm upgrade --install securenotes deploy/helm/securenotes \
-            --namespace staging -f deploy/helm/securenotes/values-staging.yaml \
+          helm upgrade --install taskflow deploy/helm/taskflow \
+            --namespace staging -f deploy/helm/taskflow/values-staging.yaml \
             --set image.digest="$DIGEST" \
             --atomic --wait --timeout 5m
       - name: Smoke test
@@ -434,7 +434,7 @@ jobs:
     runs-on: ubuntu-latest
     environment:
       name: production            # protected: required reviewer
-      url: http://10.10.100.135:30081
+      url: http://192.168.17.136:30081
     permissions:
       contents: write             # push to env/production only (branch is append-only, see ruleset)
     outputs:
@@ -473,9 +473,9 @@ jobs:
         env:
           REVISION: ${{ needs.promote-production.outputs.revision }}
         run: |
-          kubectl -n argocd annotate application securenotes-production argocd.argoproj.io/refresh=normal --overwrite
+          kubectl -n argocd annotate application taskflow-production argocd.argoproj.io/refresh=normal --overwrite
           for i in $(seq 1 60); do
-            st=$(kubectl -n argocd get application securenotes-production \
+            st=$(kubectl -n argocd get application taskflow-production \
                  -o jsonpath='{.status.sync.revision} {.status.sync.status} {.status.health.status}')
             echo "$st"
             [ "$st" = "$REVISION Synced Healthy" ] && break

@@ -9,7 +9,7 @@ Before the session, check on the VM that the cluster, the runner and production 
 ```bash
 k3d cluster start devsecops && kubectl get pods -A | grep -vE 'Running|Completed'
 systemctl status actions.runner.ayaelwadi-projet-cloud-secure-cicd-pipeline.vm-k3d --no-pager | head -3
-curl -s http://10.10.100.135:30081/readyz
+curl -s http://192.168.17.136:30081/readyz
 ```
 
 Keep the repository's Actions, Security and Pull requests tabs open, the application in staging and production, and Argo CD, reachable with `kubectl -n argocd port-forward svc/argocd-server 8443:80`.
@@ -51,8 +51,8 @@ kubectl -n production run pirate --image=docker.io/library/nginx:latest
 kubectl -n staging run x --image=ghcr.io/someone/else@sha256:0000000000000000000000000000000000000000000000000000000000000000
 
 # Manual drift in production is reverted by Argo CD, which restores 2 replicas
-kubectl -n production scale deploy securenotes-app --replicas=0
-kubectl -n production get deploy securenotes-app -w
+kubectl -n production scale deploy taskflow-app --replicas=0
+kubectl -n production get deploy taskflow-app -w
 
 # The CI runner has no rights in production, the answer is no
 sudo -u gh-runner kubectl auth can-i create deploy -n production
