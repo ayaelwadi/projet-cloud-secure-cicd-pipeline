@@ -7,7 +7,7 @@ This guide explains how to contribute without breaking the pipeline, and what to
 Clone the repository, install the local guardrails and the application, then run the tests:
 
 ```bash
-git clone https://github.com/ayaelwadi/projet-cloud-secure-cicd-pipeline.git && cd secure-cicd-pipeline
+git clone https://github.com/ayaelwadi/projet-cloud-secure-cicd-pipeline.git && cd projet-cloud-secure-cicd-pipeline
 pip install pre-commit && pre-commit install
 cd app
 python3.12 -m venv .venv && . .venv/bin/activate

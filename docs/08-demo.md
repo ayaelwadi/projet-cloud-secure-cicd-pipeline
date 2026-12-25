@@ -29,7 +29,7 @@ The script creates a `demo/vulnerable-<date>` branch, deliberately introduces fo
 | Vulnerable dependency `requests==2.19.1`, a `HIGH` CVE with a fix | Trivy SCA |
 | Container running as root, after removing `USER` from the Dockerfile | Semgrep `missing-user` and Trivy config `DS-0002` in the IaC job, then at runtime the `restricted` profile and `runAsNonRoot` |
 
-Show the red pull request, the annotations on the faulty lines, the Security tab, the quality gate summary with its "Delivery blocked by" message, and the merge button blocked by the ruleset. In the real measurement on [PR #1](https://github.com/zak-li/secure-cicd-pipeline/pull/1), five controls turned red: Secrets, SAST, SCA, Lint and tests, IaC and Dockerfile. The details are in the [test report](07-test-report.md).
+Show the red pull request, the annotations on the faulty lines, the Security tab, the quality gate summary with its "Delivery blocked by" message, and the merge button blocked by the ruleset. In the real measurement on [PR #6](https://github.com/ayaelwadi/projet-cloud-secure-cicd-pipeline/pull/6), five controls turned red: Secrets, SAST, SCA, Lint and tests, IaC and Dockerfile, and the image was never built. The details are in the [test report](07-test-report.md).
 
 ## 8.3 The fix is delivered
 

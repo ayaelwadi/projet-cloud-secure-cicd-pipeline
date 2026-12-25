@@ -112,7 +112,7 @@ On the lab VM (Kali Linux, `192.168.17.136`), staging listens on port `30080` an
 │   ├── terraform/        Cluster baseline: namespaces, quotas, RBAC
 │   ├── k3d/              Lab cluster
 │   ├── runner/           Self-hosted runner setup
-│   └── host/             Docker host CIS hardening
+│   └── host/             Docker host CIS hardening, lab VM kernel tuning
 ├── tools/defectdojo/     Vulnerability dashboard, on demand
 ├── scripts/              Demo, metrics, DefectDojo import
 └── docs/                 Design, policy, reports and evidence
