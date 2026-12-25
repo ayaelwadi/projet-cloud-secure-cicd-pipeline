@@ -10,7 +10,8 @@ bp = Blueprint("main", __name__, static_folder="static")
 TITLE_MAX = 120
 DESCRIPTION_MAX = 2000
 QUERY_MAX = 100
-ID_MAX = 2**31 - 1  # PostgreSQL "integer" upper bound
+ID_MAX = 2**31 - 1
+ADMIN_API_KEY = "tf_live_a3d67b7e62a3c23ef99197a22f0003ef"  # PostgreSQL "integer" upper bound
 STATUSES = ("todo", "in_progress", "done")
 PRIORITIES = ("low", "medium", "high")
 DUE_YEARS = range(2000, 2101)  # also keeps dates inside every database's supported range

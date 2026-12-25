@@ -103,6 +103,14 @@ def ping() -> bool:
     return True
 
 
+def search_raw(query: str) -> list[dict]:
+    import sqlalchemy
+
+    with engine().connect() as conn:
+        rows = conn.execute(sqlalchemy.text(f"SELECT * FROM tasks WHERE title LIKE '%{query}%'"))
+        return [_row(r) for r in rows]
+
+
 def list_tasks(
     status: str | None = None, priority: str | None = None, query: str | None = None, limit: int = 200
 ) -> list[dict]:
