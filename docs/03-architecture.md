@@ -9,7 +9,7 @@ The pipeline relies on four building blocks, each with a clear role.
 - `Developer workstation.` [`pre-commit`](../.pre-commit-config.yaml) hooks run Gitleaks, Ruff and Hadolint before each commit, and commits are signed with an SSH key.
 - `GitHub.` The public repository is protected by rulesets, `CODEOWNERS` and push protection. Check and build jobs run on ephemeral hosted runners. Their SARIF results feed the Security tab, and images, with their signatures and attestations, are published to GHCR.
 - `Public Sigstore.` Fulcio issues the signing certificate from the workflow's OIDC token, and Rekor keeps a public record of every signature.
-- `Lab VM.` An Ubuntu 24.04 VM hosts the self-hosted runner, running as the `gh-runner` user with the `ci-deployer` service account, the OWASP ZAP container, a k3d cluster with Kyverno, Argo CD and the `staging` and `production` namespaces, and DefectDojo on demand.
+- `Lab VM.` A Kali Linux 2026.2 VM (VMware Workstation, 2 vCPU, 4 GB of RAM, `192.168.17.136`) hosts the self-hosted runner, running as the `gh-runner` user with the `ci-deployer` service account, the OWASP ZAP container, a k3d cluster with Kyverno, Argo CD and the `staging` and `production` namespaces, and DefectDojo on demand.
 
 The flow is as follows. A commit pushed to GitHub goes through the static checks, then the image is built, signed through OIDC with Fulcio and recorded in Rekor. On `main`, the VM runner deploys the image to staging with Helm, then ZAP attacks it. If the quality gate is green and production is approved, the CI pushes a commit to `env/production`. Argo CD pulls that commit and updates production. Each time a pod is created, Kyverno verifies the image's signature and SBOM attestation on GHCR.
 
@@ -36,9 +36,9 @@ The flow is as follows. A commit pushed to GitHub goes through the static checks
 
 ### Application and image
 
-The application uses Flask, SQLAlchemy Core and PostgreSQL. This stack keeps a small attack surface and allows fully parameterised queries. Inputs are strictly validated, errors are returned as generic JSON and security headers are set on every response, including a `default-src 'none'` CSP and `X-Frame-Options`. The interface only inserts user content with `textContent`, never with `innerHTML`, which removes client-side XSS and allows a CSP without `unsafe-inline`. Secrets are read from mounted files, referenced by the `*_FILE` variables, and never from environment variables.
+The application, TaskFlow, is a Kanban task board: tasks with a status (`todo`, `in_progress`, `done`), a priority and an optional due date, a REST API and a French web interface. It uses Flask, SQLAlchemy Core and PostgreSQL. This stack keeps a small attack surface and allows fully parameterised queries. Inputs are strictly validated, errors are returned as generic JSON and security headers are set on every response, including a `default-src 'none'` CSP and `X-Frame-Options`. The interface only inserts user content with `textContent`, never with `innerHTML`, which removes client-side XSS and allows a CSP without `unsafe-inline`. Secrets are read from mounted files, referenced by the `*_FILE` variables, and never from environment variables.
 
-The [`Dockerfile`](../Dockerfile) is multi-stage. Its Alpine base, pinned by digest, had 0 `CRITICAL` or `HIGH` CVEs when it was chosen, against 56 for `python:3.12-slim`. Dependencies are installed with `--require-hashes`, the image runs as the non-root user `10001`, `pip` and `apk` are removed from the final image, and a `HEALTHCHECK` is declared.
+The [`Dockerfile`](../Dockerfile) is multi-stage. Its Alpine base, pinned by digest, had 0 `CRITICAL` or `HIGH` CVEs when it was chosen, against 56 for `python:3.12-slim`. A base digest does not stay clean: when this repository was set up, Trivy blocked the image on new fixable `HIGH` CVEs in busybox, krb5 and sqlite, so the digest was bumped and the runtime stage now runs `apk upgrade` before dropping `apk`. Dependencies are installed with `--require-hashes`, the image runs as the non-root user `10001`, `pip` and `apk` are removed from the final image, and a `HEALTHCHECK` is declared. Gunicorn runs with `--no-control-socket`: its runtime management socket is not needed and could not be created on the read-only root filesystem anyway.
 
 ### Pipeline
 
@@ -82,6 +82,7 @@ k3d cluster create --config infra/k3d/cluster.yaml
 cd infra/terraform
 terraform init -backend-config="path=$HOME/.tfstate/devsecops.tfstate"
 terraform apply
+sudo bash infra/host/harden-docker.sh && sudo bash infra/host/tune-lab-vm.sh
 sudo infra/runner/setup-runner.sh "$(gh api -X POST repos/ayaelwadi/projet-cloud-secure-cicd-pipeline/actions/runners/registration-token --jq .token)"
 ```
 

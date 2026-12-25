@@ -5,7 +5,10 @@
 #
 # Deliberately NOT applied (incompatible with k3s-in-Docker, documented as accepted risks):
 #   2.9 userns-remap and 2.14 no-new-privileges (the k3d node must run privileged),
-#   2.12 authorization plugin, 2.13 remote logging (no log collector in this lab).
+#   2.12 authorization plugin, 2.13 remote logging (no log collector in this lab),
+#   1.1.5 audit watch on /var/lib/docker: k3s runs inside Docker, so a recursive watch on the
+#   Docker data dir audits every file access of the whole cluster (thousands of events per
+#   minute); on the 2-vCPU lab VM it saturated the node during the DAST scan.
 set -euo pipefail
 [ "$(id -u)" -eq 0 ] || { echo "run as root" >&2; exit 1; }
 
@@ -28,7 +31,6 @@ dpkg -s auditd >/dev/null 2>&1 || apt-get install -y -qq auditd >/dev/null
 cat > /etc/audit/rules.d/docker.rules <<'RULES'
 -w /usr/bin/dockerd -k docker
 -w /run/containerd -k docker
--w /var/lib/docker -k docker
 -w /etc/docker -k docker
 -w /lib/systemd/system/docker.service -k docker
 -w /lib/systemd/system/docker.socket -k docker

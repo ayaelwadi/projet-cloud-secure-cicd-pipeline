@@ -1,36 +1,38 @@
-# DefectDojo: summary of imported findings
+# Centralisation of findings
 
-This summary covers the `SecureNotes` product findings imported into DefectDojo 3.6.1, started on demand on the VM with [`start.sh`](../../tools/defectdojo/start.sh). The import ran on 12 December 2026 with [`defectdojo-import.sh`](../../scripts/defectdojo-import.sh), in reimport mode, which deduplicates findings and closes the ones that were fixed. It covers two runs: the trapped pull request on the `demo/vulnerable-20261212-1920` branch, which was blocked, and a `main` run, green and deployed to production.
+Every scanner of the pipeline uploads its results as SARIF to the GitHub Security tab (code scanning), which is the centralisation point used for this repository. [DefectDojo](../../tools/defectdojo/README.md) remains available on demand for triage across runs, with [`defectdojo-import.sh`](../../scripts/defectdojo-import.sh).
 
-## Findings by test
+## GitHub Security tab, 25 December 2026
 
-The table counts every imported finding, active or not.
+Open alerts on `main`, after the TaskFlow release:
 
-| Engagement | Test | Critical | High | Medium | Low | Info | Total |
-|---|---|---|---|---|---|---|---|
-| CI/CD demo/vulnerable-20261212-1920 | Gitleaks, secrets | 0 | 0 | 1 | 0 | 0 | 1 |
-| CI/CD demo/vulnerable-20261212-1920 | Semgrep, SAST | 0 | 4 | 0 | 0 | 0 | 4 |
-| CI/CD demo/vulnerable-20261212-1920 | Trivy fs, SCA | 0 | 1 | 4 | 0 | 0 | 5 |
-| CI/CD main | Checkov, IaC | 0 | 0 | 1, accepted risk | 0 | 0 | 1 |
-| CI/CD main | Gitleaks, secrets | 0 | 0 | 0 | 0 | 0 | 0 |
-| CI/CD main | Semgrep, SAST | 0 | 0 | 0 | 0 | 0 | 0 |
-| CI/CD main | Trivy fs, SCA | 0 | 0 | 0 | 0 | 0 | 0 |
-| CI/CD main | Trivy image | 0 | 0 | 0 | 0 | 0 | 0 |
-| CI/CD main | ZAP, API scan | 0 | 0 | 0 | 1 | 2 | 3 |
-| CI/CD main | ZAP, baseline | 0 | 0 | 0 | 0 | 3 | 3 |
+| Tool | Rule | Severity | Status |
+|---|---|---|---|
+| Gitleaks, Semgrep, Trivy fs, Trivy image | none | none | No open alert |
+| Checkov | `CKV_K8S_40`, UID 70 of the official PostgreSQL image | Warning | Accepted risk, documented in the [security policy](../04-security-policy.md) and annotated on the StatefulSet |
+| OpenSSF Scorecard | `Maintained`, `CodeReview`, `BranchProtection`, `PinnedDependencies`, `Fuzzing`, `CIIBestPractices` | Repository posture | Expected for a repository created in December 2026 and maintained by a single author (no second reviewer); branch protection is enforced through rulesets, which Scorecard cannot read without an admin token |
 
-In total, 17 findings were imported, of which 16 are active. The Checkov finding `CKV_K8S_40`, caused by UID 70 in the official PostgreSQL image, is the exception documented in [the security policy](../04-security-policy.md). It is set to *risk accepted* in DefectDojo, with a note.
+Alerts raised by the trapped pull request [#6](https://github.com/ayaelwadi/projet-cloud-secure-cicd-pipeline/pull/6), on its merge ref only, so they never reached `main`:
 
-## High and Critical findings
+| Tool | Rule | Severity | Location |
+|---|---|---|---|
+| Gitleaks | `generic-api-key` | Warning | `app/taskflow/routes.py:14` |
+| Semgrep | `security.semgrep.hardcoded-credential-assignment` (project rule) | Error | `app/taskflow/routes.py:14` |
+| Semgrep | `security.semgrep.sqlalchemy-text-with-formatting` (project rule) | Error | `app/taskflow/db.py:110` |
+| Semgrep | `avoid-sqlalchemy-text` | Error | `app/taskflow/db.py:110` |
+| Semgrep | `dockerfile.security.missing-user` | Error | `Dockerfile:39` |
+| Trivy fs | `CVE-2018-18074` in `requests` 2.19.1 | High | `app/requirements.txt` |
+| Trivy fs | `CVE-2023-32681`, `CVE-2024-35195`, `CVE-2024-47081`, `CVE-2026-25645` | Medium | `app/requirements.txt` |
 
-All of them come from the trapped pull request, and none concerns `main`.
+Each `High` or `Error` finding matches a control that blocked the merge, as section 7.4 of the [test report](../07-test-report.md) shows.
 
-| Test | Finding |
-|---|---|
-| Semgrep, SAST | Dockerfile without `USER`: the container program may run as root |
-| Semgrep, SAST | `sqlalchemy.text` receives the constructed query almost unchanged |
-| Semgrep, SAST | SQL built with string formatting and passed to `sqlalchemy.text()`, SQL injection risk |
-| Semgrep, SAST | Credential-like variable assigned a string literal instead of a mounted secret |
-| Trivy fs, SCA | `requests` 2.19.1, `CVE-2018-18074`, `HIGH` severity, fixed in 2.20.0 |
+## DefectDojo
 
-On `main`, only ZAP `Low` and `Info` alerts remain, already documented in [`rules.tsv`](../../security/zap/rules.tsv), plus the accepted exception. Each `High` finding of the trapped pull request matches a control that blocked the merge, as section 7.4 of the [test report](../07-test-report.md) shows.
+DefectDojo was not started on the lab VM for this release: it needs about 2 GB of RAM, and the VM's 4 GB already host the k3d cluster, Argo CD, Kyverno and the ZAP scans. To use it on a larger host:
+
+```bash
+tools/defectdojo/start.sh
+DD_URL=http://192.168.17.136:8080 DD_PASSWORD='<see .env>' ./scripts/defectdojo-import.sh <run-id>
+```
+
+The import uses `reimport-scan`: one `TaskFlow` product, one CI/CD engagement per branch and one test per tool, so importing a blocked run then the fixed run moves the findings to *Mitigated* and gives the time to fix.
