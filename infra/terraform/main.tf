@@ -1,4 +1,4 @@
-# Cluster baseline for the SecureNotes environments:
+# Cluster baseline for the TaskFlow environments:
 #   - one namespace per environment, Pod Security Standard "restricted" enforced
 #   - resource quotas + default limits, default-deny network policy
 #   - Kyverno admission controller + project policies (signed images only)
@@ -12,7 +12,7 @@ resource "kubernetes_namespace_v1" "env" {
       "pod-security.kubernetes.io/enforce-version" = "latest"
       "pod-security.kubernetes.io/warn"            = "restricted"
       "pod-security.kubernetes.io/audit"           = "restricted"
-      "app.kubernetes.io/part-of"                  = "securenotes"
+      "app.kubernetes.io/part-of"                  = "taskflow"
     }
   }
 }
@@ -81,7 +81,7 @@ resource "helm_release" "kyverno" {
 }
 
 resource "helm_release" "policies" {
-  name       = "securenotes-policies"
+  name       = "taskflow-policies"
   namespace  = "kyverno"
   chart      = "${path.module}/../../deploy/policies"
   depends_on = [helm_release.kyverno]
@@ -117,7 +117,7 @@ resource "helm_release" "argocd" {
 }
 
 resource "helm_release" "gitops_production" {
-  name       = "securenotes-gitops"
+  name       = "taskflow-gitops"
   namespace  = "argocd"
   chart      = "${path.module}/../../deploy/argocd"
   depends_on = [helm_release.argocd, kubernetes_namespace_v1.env]

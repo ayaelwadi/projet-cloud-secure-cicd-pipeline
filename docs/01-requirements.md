@@ -27,7 +27,7 @@ Each goal has an acceptance criterion that can be checked on the repository or o
 
 ## 1.4 Scope
 
-The project includes the `SecureNotes` demonstration application (web interface, REST API, PostgreSQL and [`Dockerfile`](../Dockerfile)), the [`devsecops.yml`](../.github/workflows/devsecops.yml) pipeline as code, infrastructure as code with Terraform for the cluster baseline, Helm for the application and k3d for the lab cluster, two environments (a staging environment deployed by the CI and a production environment managed through GitOps with Argo CD), the pipeline security policy, the before and after test report, the documentation and the demo.
+The project includes the `TaskFlow` demonstration application, a Kanban task board (web interface, REST API, PostgreSQL and [`Dockerfile`](../Dockerfile)), the [`devsecops.yml`](../.github/workflows/devsecops.yml) pipeline as code, infrastructure as code with Terraform for the cluster baseline, Helm for the application and k3d for the lab cluster, two environments (a staging environment deployed by the CI and a production environment managed through GitOps with Argo CD), the pipeline security policy, the before and after test report, the documentation and the demo.
 
 It excludes a paid public cloud: the lab runs on a local VM, and the architecture maps directly to EKS or AKS with ECR or ACR. High availability of the platform, end-to-end TLS and identity management for application users are described as future work.
 

@@ -1,5 +1,5 @@
 *
 !app/requirements.txt
-!app/securenotes/**
+!app/taskflow/**
 **/__pycache__
 **/*.pyc

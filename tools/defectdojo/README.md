@@ -11,7 +11,7 @@ It runs on demand on the VM, because it needs about 1.5 GB of RAM and does not f
 ```bash
 k3d cluster stop devsecops
 ./tools/defectdojo/start.sh
-DD_URL=http://10.10.100.135:8080 DD_PASSWORD='<see .env>' ./scripts/defectdojo-import.sh <run-id>
+DD_URL=http://192.168.17.136:8080 DD_PASSWORD='<see .env>' ./scripts/defectdojo-import.sh <run-id>
 docker compose -f tools/defectdojo/docker-compose.yml down
 k3d cluster start devsecops
 ```
@@ -25,6 +25,6 @@ k3d cluster start devsecops
 | `gitleaks.sarif`, `semgrep.sarif`, `trivy-fs.sarif`, `trivy-image.sarif`, `checkov.sarif` | `SARIF` |
 | `baseline.xml`, `api.xml`, produced by ZAP | `ZAP Scan` |
 
-The import uses `reimport-scan` with `auto_create_context`: one `SecureNotes` product, one CI/CD engagement per branch and one test per tool. Successive reimports close fixed findings automatically, which gives the time to fix, or MTTR.
+The import uses `reimport-scan` with `auto_create_context`: one `TaskFlow` product, one CI/CD engagement per branch and one test per tool. Successive reimports close fixed findings automatically, which gives the time to fix, or MTTR.
 
 Images come from Docker Hub and are pinned by version and digest. DefectDojo's default registry logs the IP addresses of pulls.

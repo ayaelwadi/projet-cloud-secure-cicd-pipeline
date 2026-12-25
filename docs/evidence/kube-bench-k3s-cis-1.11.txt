@@ -65,7 +65,7 @@
 [PASS] 1.4.2 Ensure that the --bind-address argument is set to 127.0.0.1 (Automated)
 
 == Remediations master ==
-1.1.11 audit test did not run: failed to run: "stat -c permissions=%a /var/lib/etcd/default.etcd", output: "stat: cannot statx '/var/lib/etcd/default.etcd': No such file or directory\n", error: exit status 1
+1.1.11 audit test did not run: failed to run: "stat -c permissions=%a /var/lib/etcd/default.etcd", output: "stat: can't stat '/var/lib/etcd/default.etcd': No such file or directory\n", error: exit status 1
 1.2.3 By default, K3s does not set DenyServiceExternalIPs.
 To enable this flag, edit the K3s config file /etc/rancher/k3s/config.yaml like below.
 kube-apiserver-arg:
@@ -127,6 +127,68 @@ kube-apiserver-arg:
 10 checks WARN
 9 checks INFO
 
+[INFO] 2 Etcd Node Configuration
+[INFO] 2 Etcd Node Configuration
+[WARN] 2.1 Ensure that the --cert-file and --key-file arguments are set as appropriate (Manual)
+[WARN] 2.2 Ensure that the --client-cert-auth argument is set to true (Manual)
+[WARN] 2.3 Ensure that the --auto-tls argument is not set to true (Manual)
+[WARN] 2.4 Ensure that the --peer-cert-file and --peer-key-file arguments are set as appropriate (Manual)
+[WARN] 2.5 Ensure that the --peer-client-cert-auth argument is set to true (Manual)
+[WARN] 2.6 Ensure that the --peer-auto-tls argument is not set to true (Manual)
+[WARN] 2.7 Ensure that a unique Certificate Authority is used for etcd (Manual)
+
+== Remediations etcd ==
+2.1 audit test did not run: failed to run: "cat /etc/kubernetes/manifests/etcd.yaml", output: "cat: can't open '/etc/kubernetes/manifests/etcd.yaml': No such file or directory\n", error: exit status 1
+2.2 audit test did not run: failed to run: "cat /etc/kubernetes/manifests/etcd.yaml", output: "cat: can't open '/etc/kubernetes/manifests/etcd.yaml': No such file or directory\n", error: exit status 1
+2.3 audit test did not run: failed to run: "cat /etc/kubernetes/manifests/etcd.yaml", output: "cat: can't open '/etc/kubernetes/manifests/etcd.yaml': No such file or directory\n", error: exit status 1
+2.4 audit test did not run: failed to run: "cat /etc/kubernetes/manifests/etcd.yaml", output: "cat: can't open '/etc/kubernetes/manifests/etcd.yaml': No such file or directory\n", error: exit status 1
+2.5 audit test did not run: failed to run: "cat /etc/kubernetes/manifests/etcd.yaml", output: "cat: can't open '/etc/kubernetes/manifests/etcd.yaml': No such file or directory\n", error: exit status 1
+2.6 audit test did not run: failed to run: "cat /etc/kubernetes/manifests/etcd.yaml", output: "cat: can't open '/etc/kubernetes/manifests/etcd.yaml': No such file or directory\n", error: exit status 1
+2.7 audit test did not run: failed to run: "cat /etc/kubernetes/manifests/etcd.yaml", output: "cat: can't open '/etc/kubernetes/manifests/etcd.yaml': No such file or directory\n", error: exit status 1
+
+== Summary etcd ==
+0 checks PASS
+0 checks FAIL
+7 checks WARN
+0 checks INFO
+
+[INFO] 3 Control Plane Configuration
+[INFO] 3.1 Authentication and Authorization
+[WARN] 3.1.1 Client certificate authentication should not be used for users (Manual)
+[WARN] 3.1.2 Service account token authentication should not be used for users (Manual)
+[WARN] 3.1.3 Bootstrap token authentication should not be used for users (Manual)
+[INFO] 3.2 Logging
+[WARN] 3.2.1 Ensure that a minimal audit policy is created (Manual)
+[WARN] 3.2.2 Ensure that the audit policy covers key security concerns (Manual)
+
+== Remediations controlplane ==
+3.1.1 Alternative mechanisms provided by Kubernetes such as the use of OIDC should be
+implemented in place of client certificates.
+
+3.1.2 Alternative mechanisms provided by Kubernetes such as the use of OIDC should be implemented
+in place of service account tokens.
+
+3.1.3 Alternative mechanisms provided by Kubernetes such as the use of OIDC should be implemented
+in place of bootstrap tokens.
+
+3.2.1 audit test did not run: failed to run: "journalctl -m -u k3s | grep 'Running kube-apiserver' | tail -n1 | grep 'audit-policy-file'", output: "", error: exit status 1
+3.2.2 Review the audit policy provided for the cluster and ensure that it covers
+at least the following areas,
+- Access to Secrets managed by the cluster. Care should be taken to only
+  log Metadata for requests to Secrets, ConfigMaps, and TokenReviews, in
+  order to avoid risk of logging sensitive data.
+- Modification of Pod and Deployment objects.
+- Use of `pods/exec`, `pods/portforward`, `pods/proxy` and `services/proxy`.
+For most requests, minimally logging at the Metadata level is recommended
+(the most basic level of logging).
+
+
+== Summary controlplane ==
+0 checks PASS
+0 checks FAIL
+5 checks WARN
+0 checks INFO
+
 [INFO] 4 Worker Node Security Configuration
 [INFO] 4.1 Worker Node Configuration Files
 [INFO] 4.1.1 Ensure that the kubelet service file permissions are set to 600 or more restrictive (Automated)
@@ -185,10 +247,10 @@ kubelet-arg:
 
 [INFO] 5 Kubernetes Policies
 [INFO] 5.1 RBAC and Service Accounts
-[PASS] 5.1.1 Ensure that the cluster-admin role is only used where required (Manual)
-[PASS] 5.1.2 Minimize access to secrets (Manual)
+[WARN] 5.1.1 Ensure that the cluster-admin role is only used where required (Manual)
+[WARN] 5.1.2 Minimize access to secrets (Manual)
 [WARN] 5.1.3 Minimize wildcard use in Roles and ClusterRoles (Manual)
-[PASS] 5.1.4 Minimize access to create pods (Manual)
+[WARN] 5.1.4 Minimize access to create pods (Manual)
 [WARN] 5.1.5 Ensure that default service accounts are not actively used. (Manual)
 [WARN] 5.1.6 Ensure that Service Account Tokens are only mounted where necessary (Manual)
 [WARN] 5.1.7 Avoid use of system:masters group (Manual)
@@ -201,9 +263,9 @@ kubelet-arg:
 [INFO] 5.2 Pod Security Standards
 [WARN] 5.2.1 Ensure that the cluster has at least one active policy control mechanism in place (Manual)
 [WARN] 5.2.2 Minimize the admission of privileged containers (Manual)
-[PASS] 5.2.3 Minimize the admission of containers wishing to share the host process ID namespace (Manual)
-[PASS] 5.2.4 Minimize the admission of containers wishing to share the host IPC namespace (Manual)
-[PASS] 5.2.5 Minimize the admission of containers wishing to share the host network namespace (Manual)
+[WARN] 5.2.3 Minimize the admission of containers wishing to share the host process ID namespace (Manual)
+[WARN] 5.2.4 Minimize the admission of containers wishing to share the host IPC namespace (Manual)
+[WARN] 5.2.5 Minimize the admission of containers wishing to share the host network namespace (Manual)
 [WARN] 5.2.6 Minimize the admission of containers with allowPrivilegeEscalation (Manual)
 [WARN] 5.2.7 Minimize the admission of root containers (Manual)
 [WARN] 5.2.8 Minimize the admission of containers with the NET_RAW capability (Manual)
@@ -227,12 +289,17 @@ kubelet-arg:
 [WARN] 5.6.4 The default namespace should not be used (Manual)
 
 == Remediations policies ==
+5.1.1 audit test did not run: failed to run: "kubectl get clusterrolebindings -o=custom-columns=ROLE:.roleRef.name,NAME:.metadata.name,SUBJECT:.subjects[*].name --no-headers |  grep cluster-admin", output: "Error from server (Forbidden): clusterrolebindings.rbac.authorization.k8s.io is forbidden: User \"system:serviceaccount:cis-bench:default\" cannot list resource \"clusterrolebindings\" in API group \"rbac.authorization.k8s.io\" at the cluster scope\n", error: exit status 1
+5.1.2 Where possible, remove get, list and watch access to Secret objects in the cluster.
+
 5.1.3 Where possible replace any use of wildcards in clusterroles and roles with specific objects or actions.
 K3s gives exceptions for following cluster roles, which are required for regular operations:
 - k3s-cloud-controller-manager, local-path-provisioner-role, cluster-admin
 - system:kube-controller-manager, system:kubelet-api-admin, system:controller:namespace-controller,
 - system:controller:disruption-controller, system:controller:generic-garbage-collector,
 - system:controller:horizontal-pod-autoscaler, system:controller:resourcequota-controller
+
+5.1.4 Where possible, remove create access to pod objects in the cluster.
 
 5.1.5 Create explicit service accounts wherever a Kubernetes workload requires specific access
 to the Kubernetes API server.
@@ -273,6 +340,24 @@ admission of privileged containers.
 Audit: the audit list all pods' containers to retrieve their .securityContext.privileged value.
 Condition: is_compliant is false if container's `.securityContext.privileged` is set to `true`.
 Default: by default, there are no restrictions on the creation of privileged containers.
+
+5.2.3 Add policies to each namespace in the cluster which has user workloads to restrict the
+admission of `hostPID` containers.
+Audit: the audit retrieves each Pod' spec.hostPID.
+Condition: is_compliant is false if Pod's spec.hostPID is set to `true`.
+Default: by default, there are no restrictions on the creation of hostPID containers.
+
+5.2.4 Add policies to each namespace in the cluster which has user workloads to restrict the
+admission of `hostIPC` containers.
+Audit: the audit retrieves each Pod' spec.IPC.
+Condition: is_compliant is false if Pod's spec.hostIPC is set to `true`.
+Default: by default, there are no restrictions on the creation of hostIPC containers.
+
+5.2.5 Add policies to each namespace in the cluster which has user workloads to restrict the
+admission of `hostNetwork` containers.
+Audit: the audit retrieves each Pod' spec.hostNetwork.
+Condition: is_compliant is false if Pod's spec.hostNetwork is set to `true`.
+Default: by default, there are no restrictions on the creation of hostNetwork containers.
 
 5.2.6 Add policies to each namespace in the cluster which has user workloads to restrict the
 admission of containers with `.securityContext.allowPrivilegeEscalation` set to `true`.
@@ -340,14 +425,13 @@ resources and that all new resources are created in a specific namespace.
 
 
 == Summary policies ==
-6 checks PASS
+0 checks PASS
 0 checks FAIL
-29 checks WARN
+35 checks WARN
 0 checks INFO
 
 == Summary total ==
-63 checks PASS
+57 checks PASS
 1 checks FAIL
-42 checks WARN
+60 checks WARN
 14 checks INFO
-

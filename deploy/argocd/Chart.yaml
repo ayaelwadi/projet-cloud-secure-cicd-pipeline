@@ -1,5 +1,5 @@
 apiVersion: v2
-name: securenotes-gitops
+name: taskflow-gitops
 description: Argo CD Application for the production environment (GitOps, pull-based)
 type: application
-version: 1.1.0
+version: 2.0.0

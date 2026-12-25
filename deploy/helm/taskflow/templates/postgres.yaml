@@ -1,34 +1,34 @@
 apiVersion: v1
 kind: ServiceAccount
 metadata:
-  name: {{ include "sn.name" . }}-db
+  name: {{ include "taskflow.name" . }}-db
   namespace: {{ .Release.Namespace }}
-  labels: {{- include "sn.labels" . | nindent 4 }}
+  labels: {{- include "taskflow.labels" . | nindent 4 }}
 automountServiceAccountToken: false
 ---
 apiVersion: apps/v1
 kind: StatefulSet
 metadata:
-  name: {{ include "sn.name" . }}-db
+  name: {{ include "taskflow.name" . }}-db
   namespace: {{ .Release.Namespace }}
-  labels: {{- include "sn.labels" . | nindent 4 }}
-    app.kubernetes.io/name: securenotes-db
+  labels: {{- include "taskflow.labels" . | nindent 4 }}
+    app.kubernetes.io/name: taskflow-db
   annotations:
     # Documented exception (docs/04-security-policy.md): official image owns its data dir as uid 70
     checkov.io/skip1: CKV_K8S_40=postgres alpine image runs as uid 70 by design; non-root is still enforced
 spec:
-  serviceName: {{ include "sn.name" . }}-db
+  serviceName: {{ include "taskflow.name" . }}-db
   replicas: 1
   selector:
     matchLabels:
       app.kubernetes.io/instance: {{ .Release.Name }}
-      app.kubernetes.io/name: securenotes-db
+      app.kubernetes.io/name: taskflow-db
   template:
     metadata:
-      labels: {{- include "sn.labels" . | nindent 8 }}
-        app.kubernetes.io/name: securenotes-db
+      labels: {{- include "taskflow.labels" . | nindent 8 }}
+        app.kubernetes.io/name: taskflow-db
     spec:
-      serviceAccountName: {{ include "sn.name" . }}-db
+      serviceAccountName: {{ include "taskflow.name" . }}-db
       automountServiceAccountToken: false
       securityContext:
         runAsNonRoot: true
@@ -46,22 +46,29 @@ spec:
               containerPort: 5432
           env:
             - name: POSTGRES_USER
-              value: securenotes
+              value: taskflow
             - name: POSTGRES_DB
-              value: securenotes
+              value: taskflow
             - name: POSTGRES_PASSWORD_FILE
-              value: /run/secrets/securenotes/db-password
+              value: /run/secrets/taskflow/db-password
             - name: PGDATA
               value: /var/lib/postgresql/data/pgdata
-          securityContext: {{- include "sn.containerSecurity" . | nindent 12 }}
+          securityContext: {{- include "taskflow.containerSecurity" . | nindent 12 }}
           resources: {{- toYaml .Values.postgres.resources | nindent 12 }}
+          # first start runs initdb, slow on a loaded lab VM: without a startup probe the liveness
+          # probe could kill postgres mid-initdb and leave a half-initialised volume behind
+          startupProbe:
+            exec: { command: ["pg_isready", "-U", "taskflow"] }
+            periodSeconds: 5
+            timeoutSeconds: 3
+            failureThreshold: 60
           livenessProbe:
-            exec: { command: ["pg_isready", "-U", "securenotes"] }
+            exec: { command: ["pg_isready", "-U", "taskflow"] }
             periodSeconds: 15
             timeoutSeconds: 5
             failureThreshold: 5
           readinessProbe:
-            exec: { command: ["pg_isready", "-U", "securenotes"] }
+            exec: { command: ["pg_isready", "-U", "taskflow"] }
             periodSeconds: 5
             timeoutSeconds: 3
           volumeMounts:
@@ -72,7 +79,7 @@ spec:
             - name: tmp
               mountPath: /tmp
             - name: secrets
-              mountPath: /run/secrets/securenotes
+              mountPath: /run/secrets/taskflow
               readOnly: true
       volumes:
         - name: run
@@ -81,7 +88,7 @@ spec:
           emptyDir: {}
         - name: secrets
           secret:
-            secretName: {{ include "sn.name" . }}-secrets
+            secretName: {{ include "taskflow.name" . }}-secrets
             defaultMode: 0440
   volumeClaimTemplates:
     - metadata:
@@ -95,14 +102,14 @@ spec:
 apiVersion: v1
 kind: Service
 metadata:
-  name: {{ include "sn.name" . }}-db
+  name: {{ include "taskflow.name" . }}-db
   namespace: {{ .Release.Namespace }}
-  labels: {{- include "sn.labels" . | nindent 4 }}
+  labels: {{- include "taskflow.labels" . | nindent 4 }}
 spec:
   clusterIP: None
   selector:
     app.kubernetes.io/instance: {{ .Release.Name }}
-    app.kubernetes.io/name: securenotes-db
+    app.kubernetes.io/name: taskflow-db
   ports:
     - name: pg
       port: 5432

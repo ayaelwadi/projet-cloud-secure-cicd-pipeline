@@ -2,14 +2,14 @@
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
-  name: {{ include "sn.name" . }}-app
+  name: {{ include "taskflow.name" . }}-app
   namespace: {{ .Release.Namespace }}
-  labels: {{- include "sn.labels" . | nindent 4 }}
+  labels: {{- include "taskflow.labels" . | nindent 4 }}
 spec:
   podSelector:
     matchLabels:
       app.kubernetes.io/instance: {{ .Release.Name }}
-      app.kubernetes.io/name: securenotes-app
+      app.kubernetes.io/name: taskflow-app
   policyTypes: [Ingress, Egress]
   ingress:
     - ports:
@@ -19,7 +19,7 @@ spec:
         - podSelector:
             matchLabels:
               app.kubernetes.io/instance: {{ .Release.Name }}
-              app.kubernetes.io/name: securenotes-db
+              app.kubernetes.io/name: taskflow-db
       ports:
         - port: 5432
     - to:
@@ -36,21 +36,21 @@ spec:
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
-  name: {{ include "sn.name" . }}-db
+  name: {{ include "taskflow.name" . }}-db
   namespace: {{ .Release.Namespace }}
-  labels: {{- include "sn.labels" . | nindent 4 }}
+  labels: {{- include "taskflow.labels" . | nindent 4 }}
 spec:
   podSelector:
     matchLabels:
       app.kubernetes.io/instance: {{ .Release.Name }}
-      app.kubernetes.io/name: securenotes-db
+      app.kubernetes.io/name: taskflow-db
   policyTypes: [Ingress, Egress]
   ingress:
     - from:
         - podSelector:
             matchLabels:
               app.kubernetes.io/instance: {{ .Release.Name }}
-              app.kubernetes.io/name: securenotes-app
+              app.kubernetes.io/name: taskflow-app
       ports:
         - port: 5432
   egress: []
