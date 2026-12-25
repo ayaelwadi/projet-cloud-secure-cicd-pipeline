@@ -142,4 +142,4 @@ This project is released under the [MIT](LICENSE) license.
 
 ### Credits
 
-The pipeline skeleton comes from the MIT-licensed project `secure-cicd-pipeline` by Zakaria Rahali, whose copyright notice is kept in [`LICENSE`](LICENSE) as the licence requires. This repository replaces its demo application with TaskFlow, adapts the whole chain (chart, policies, GitOps, DAST contract, tests) to it, fixes the issues found while running it on a new lab environment, and adds the final report and the presentation. The differences are listed in the [final report](docs/09-rapport-final.md).
+The pipeline skeleton comes from an open-source project published under the MIT licence; its copyright notice is kept in [`LICENSE`](LICENSE), as the licence requires. This repository replaces its demo application with TaskFlow, adapts the whole chain (chart, policies, GitOps, DAST contract, tests) to it, fixes the issues found while running it on a new lab environment, and adds the final report and the presentation. The differences are listed in the [final report](docs/09-rapport-final.md).
