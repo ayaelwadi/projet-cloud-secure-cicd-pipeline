@@ -367,17 +367,28 @@ jobs:
         run: docker image inspect "$ZAP" >/dev/null 2>&1 || docker pull -q "$ZAP"
       # The active scan is bounded inside ZAP (12 min overall, 3 min per rule) so that a slow lab VM
       # yields a complete report instead of a killed step; the step timeout is only a safety net.
+      # ZAP shares a 4 GB VM with the cluster: its container is capped (RAM without swap, 1.5 CPU) and
+      # its JVM heap is fixed, since zap.sh otherwise sizes it from the host RAM under cgroup v2.
+      # Without the cap, ZAP once drove the VM into swap until the runner itself stopped responding.
+      # Named containers are removed before and after the scan: cancelling a job kills the docker
+      # client, not the container.
       - name: ZAP baseline (passive) + API scan (active, OpenAPI)
         timeout-minutes: 25
         run: |
           mkdir -p zap-out && chmod 777 zap-out
           cp security/zap/rules.tsv security/zap/openapi.yaml zap-out/
+          echo "-Xmx768m" > zap-jvm.properties && chmod 644 zap-jvm.properties
+          docker rm -f zap-baseline zap-api >/dev/null 2>&1 || true
+          LIMITS=(--memory=1280m --memory-swap=1280m --cpus=1.5)
+          JVM=(-v "$PWD/zap-jvm.properties:/home/zap/.ZAP/.ZAP_JVM.properties:ro")
           set +e
-          docker run --rm --network host -v "$PWD/zap-out:/zap/wrk:rw" "$ZAP" \
+          docker run --rm --name zap-baseline "${LIMITS[@]}" "${JVM[@]}" --network host \
+            -v "$PWD/zap-out:/zap/wrk:rw" "$ZAP" \
             zap-baseline.py -t http://127.0.0.1:30080 -c rules.tsv -I \
             -J baseline.json -r baseline.html -x baseline.xml
           rc_base=$?
-          docker run --rm --network host -v "$PWD/zap-out:/zap/wrk:rw" "$ZAP" \
+          docker run --rm --name zap-api "${LIMITS[@]}" "${JVM[@]}" --network host \
+            -v "$PWD/zap-out:/zap/wrk:rw" "$ZAP" \
             zap-api-scan.py -t openapi.yaml -f openapi -O http://127.0.0.1:30080 -c rules.tsv -I \
             -z "-config scanner.maxScanDurationInMins=12 -config scanner.maxRuleDurationInMins=3" \
             -J api.json -r api.html -x api.xml
@@ -386,6 +397,9 @@ jobs:
           # with -I: 0 = no FAIL rule hit, 1 = FAIL rule hit, 3 = scan error
           echo "baseline rc=$rc_base, api rc=$rc_api"
           [ "$rc_base" -eq 0 ] && [ "$rc_api" -eq 0 ] || { echo "::error::ZAP found blocking issues"; exit 1; }
+      - name: Remove ZAP containers
+        if: always()
+        run: docker rm -f zap-baseline zap-api >/dev/null 2>&1 || true
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with: { name: report-zap, path: "zap-out/*.json\nzap-out/*.html\nzap-out/*.xml", retention-days: 30 }

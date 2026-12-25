@@ -19,7 +19,7 @@ Les équipes livrent plusieurs fois par jour grâce à la CI/CD. Si la sécurit�
 
 ### 1.2 Point de départ et travail réalisé
 
-Par transparence : le squelette du pipeline provient du projet open source `secure-cicd-pipeline` de Zakaria Rahali, publié sous licence MIT. Sa mention de copyright est conservée dans [`LICENSE`](../LICENSE), comme l'exige la licence. Ce dépôt est un travail distinct qui s'appuie sur cette base. Les apports propres à ce dépôt sont les suivants.
+Par transparence : le squelette du pipeline provient d'un projet open source publié sous licence MIT. Sa mention de copyright est conservée dans [`LICENSE`](../LICENSE), comme l'exige la licence. Ce dépôt est un travail distinct qui s'appuie sur cette base. Les apports propres à ce dépôt sont les suivants.
 
 | Domaine | Travail réalisé |
 |---|---|
@@ -160,6 +160,7 @@ Ces incidents sont survenus pendant la mise en place de ce dépôt. Ils montrent
 | Ruleset exigeant des commits signés | Fusion refusée pour un commit non signé | Commits vérifiés par GitHub ; la signature SSH locale est documentée dans le [guide développeur](06-developer-guide.md) |
 | Renommage de l'application Argo CD : projet supprimé avant l'application | Application bloquée par son *finalizer* | Nettoyage manuel ; leçon : séparer le cycle de vie du projet de celui des applications |
 | Règle d'audit CIS sur `/var/lib/docker` (k3s tourne dans Docker) et réglages mémoire du noyau Kali, sous la charge de ZAP | Nœud k3d « NotReady », scan ZAP en erreur, quality gate rouge, production non promue | Règle 1.1.5 retirée et documentée comme risque accepté, réglage du noyau versionné dans [`tune-lab-vm.sh`](../infra/host/tune-lab-vm.sh) |
+| Conteneur ZAP sans limite mémoire sur la VM de 4 Go : swap saturé, runner auto-hébergé figé, conteneur resté actif après l'annulation du job | DAST annulé, quality gate rouge, production restée sur la version précédente | Conteneurs ZAP plafonnés (1280 Mo sans swap, 1,5 CPU), tas JVM fixé à 768 Mo, conteneurs nommés et supprimés même en cas d'annulation |
 | kube-bench dans k3d : options lues via `journalctl`, absent du nœud | 21 faux échecs | Le script fournit le journal réel du nœud ; 57 réussis, 1 non applicable |
 
 ## 9. Limites et perspectives
